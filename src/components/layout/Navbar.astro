@@ -195,6 +195,8 @@ const cv = contact.channels.find((channel) => channel.id === "cv");
       if (value === hidden) return;
       hidden = value;
       header.toggleAttribute("data-hidden", value);
+      // Para los sticky que se pegan bajo el navbar (--nav-offset en global.css).
+      document.documentElement.toggleAttribute("data-nav-hidden", value);
     };
 
     const update = () => {

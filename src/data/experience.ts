@@ -354,5 +354,11 @@ export type OrderIsComplete = Assert<
 /** Falla si algún `ExperienceId` aparece más de una vez en `experienceOrder`. */
 export type OrderHasNoDuplicates = Assert<HasDuplicates<Order> extends false ? true : false>;
 
+/**
+ * Cierre del git log: el commit raíz bajo la última entrada, seguido de `(END)` como en `less`.
+ * DECORATIVO: 4b825dc es el prefijo del árbol vacío de git, no un commit del historial.
+ */
+export const rootCommit = { hash: "4b825dc" } as const;
+
 /** Entradas en orden de aparición, con su id. */
 export const experienceLog = experienceOrder.map((id) => ({ id, ...experience[id] }));

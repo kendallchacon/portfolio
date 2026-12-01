@@ -1,0 +1,206 @@
+---
+/**
+ * Grafo del hilo de commits (scripts/thread.ts): capa base tenue y completa, capa de tinta con los
+ * colores de rama recortada con dos transform opuestos, y el marcador HEAD. Decorativo.
+ * Va dentro de un contenedor posicionado; con `.th-log` (Experiencia, Criterio) el hilo usa la
+ * línea de lectura y, sin JS, una línea de CSS. Este archivo trae los estilos comunes del lenguaje
+ * del hilo: nodos (`.th-node` › `.th-fill`, relleno con `.th-on`), tarjeta activa (`.th-card` +
+ * `.th-act` dentro de `.th-focus`), puntos de la barra (`.th-dot`, ThreadMap) y tecleo del hash.
+ */
+---
+
+<div class="th-graph" aria-hidden="true">
+  <svg data-th-base class="th-svg"></svg>
+  <div data-th-reveal class="th-reveal">
+    <div data-th-reveal-in class="th-reveal">
+      <svg data-th-ink class="th-svg"></svg>
+    </div>
+  </div>
+  <span data-th-head class="th-head">HEAD</span>
+</div>
+
+<style is:global>
+  .th-graph {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 30px;
+    pointer-events: none;
+  }
+
+  .th-reveal {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  .th-svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: visible;
+    fill: none;
+    stroke-linecap: round;
+  }
+
+  [data-th-base] path {
+    stroke: var(--color-surface-3);
+    stroke-width: 2;
+  }
+
+  [data-th-ink] path {
+    stroke-width: 2.5;
+  }
+
+  [data-th-ink] .th-trunk {
+    stroke: var(--color-line-strong);
+    stroke-width: 1.5;
+  }
+
+  /* Sin JS no hay SVG: la línea de siempre, en CSS. */
+  html:not(.js) .th-log::before {
+    content: "";
+    position: absolute;
+    top: 10px;
+    bottom: 10px;
+    left: 7px;
+    width: 2px;
+    background: linear-gradient(var(--color-line-strong), var(--color-line-strong) 90%, transparent);
+  }
+
+  @media (min-width: 980px) {
+    .th-graph {
+      width: 40px;
+    }
+
+    html:not(.js) .th-log::before {
+      left: 11px;
+    }
+  }
+
+  /* Nodo: relleno del color de la rama (estado final: todos rellenos). */
+  .th-fill {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: var(--bc, var(--color-ink-3));
+    transition:
+      transform 0.35s var(--ease-brand),
+      opacity 0.25s;
+  }
+
+  /* Puntos de la barra: uno por ítem; el activo lleva un anillo. */
+  .th-dot {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    transition: opacity 0.3s;
+  }
+
+  .th-dot i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--bc);
+  }
+
+  .th-dot::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border: 1.5px solid var(--bc);
+    border-radius: 50%;
+    opacity: 0;
+    transform: scale(0.6);
+    transition:
+      opacity 0.3s,
+      transform 0.35s var(--ease-brand);
+  }
+
+  .th-dot[aria-current]::after {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Anillo del ítem activo: un borde de su rama sobre el borde normal (solo opacidad). */
+  .th-card::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border: 1px solid color-mix(in srgb, var(--bc) 70%, transparent);
+    border-radius: inherit;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--bc) 10%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s;
+  }
+
+  .th-head {
+    display: none;
+  }
+
+  /* ── Escenario del log (≥980 px, JS, sin reduced-motion) ─────────────────────────────── */
+  @media (min-width: 980px) and (prefers-reduced-motion: no-preference) {
+    html.js .th-log .th-fill {
+      opacity: 0;
+      transform: scale(0.2);
+    }
+
+    html.js .th-log .th-on > .th-fill {
+      opacity: 1;
+      transform: none;
+    }
+
+    html.js .th-log .th-card {
+      transition:
+        opacity 0.35s,
+        border-color 0.25s;
+    }
+
+    html.js .th-focus .th-card:not(.th-act) {
+      opacity: 0.6;
+    }
+
+    html.js .th-log .th-card.th-act::after {
+      opacity: 1;
+    }
+
+    /* HEAD: a la izquierda del hilo; sigue al activo. */
+    html.js .th-log .th-head {
+      position: absolute;
+      top: 0;
+      right: calc(100% + 2px);
+      display: block;
+      padding: 1px 7px 1px 6px;
+      border: 1px solid color-mix(in srgb, var(--color-accent) 50%, transparent);
+      border-radius: 6px;
+      background: var(--color-bg);
+      color: var(--color-accent);
+      font: 600 11px/18px var(--font-mono);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    html.js .th-log .th-head.th-ready {
+      transition:
+        opacity 0.3s,
+        transform 0.45s var(--ease-brand);
+    }
+
+    html.js .th-focus .th-head {
+      opacity: 1;
+    }
+
+    /* Hash que se escribe al entrar: cada carácter aparece en orden (solo opacidad). */
+    html.js .th-log .th-type > span {
+      opacity: 0;
+    }
+
+    html.js .th-log .th-typed > span {
+      opacity: 1;
+      transition: opacity 0.01s calc(var(--c) * 55ms);
+    }
+  }
+</style>

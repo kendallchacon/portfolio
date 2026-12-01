@@ -1,0 +1,57 @@
+---
+import { Icon } from "astro-icon/components";
+import CodeWindow from "../../common/CodeWindow.astro";
+import type { criterio } from "../../../data/criterio";
+import { useTranslations, type Lang } from "../../../i18n/ui";
+
+/**
+ * Archivo de un criterio en su ventana: barra con "repo › carpeta/archivo" y la visibilidad del
+ * repo (enlace solo si es público; la ruta se trunca con elipsis), gutter con las líneas reales y
+ * bandas resaltadas. El código hace wrap con sangría colgante: nunca hay scroll horizontal.
+ * Lo usa Criterio.astro dos veces: bajo cada criterio (base) y en el visor fijo (escenario).
+ * Estilos en Criterio.astro.
+ */
+interface Props {
+  file: (typeof criterio)[number]["file"];
+  lang: Lang;
+}
+
+const { file, lang } = Astro.props;
+const t = useTranslations(lang);
+const { snippet } = file;
+const name = snippet.path.replace(/\/$/, "").split("/").pop()!;
+const fileName = snippet.path.endsWith("/") ? `${name}/` : name;
+const fileUrl = "fileUrl" in file ? file.fileUrl : undefined;
+
+/** "carpeta/archivo": los dos últimos segmentos de la ruta (con la barra final si es carpeta). */
+function tail(path: string): string {
+  const parts = path.replace(/\/$/, "").split("/");
+  return parts.slice(-2).join("/") + (path.endsWith("/") ? "/" : "");
+}
+---
+
+<CodeWindow
+  snippet={snippet}
+  class="cr-win flex flex-col overflow-hidden rounded-xl border border-line-strong bg-term"
+  codeClass="m-0 flex-1 font-mono text-[12.5px]/[1.7] text-term-text cr-code"
+  label={t("home.criterio.code").replace("{file}", fileName)}
+  startLine={file.startLine}
+  highlight={file.highlight}
+>
+  <span class="cr-path">
+    {snippet.repo.name} › {tail(snippet.path)}
+  </span>
+  {
+    fileUrl ? (
+      <a class="cr-vis" href={fileUrl} rel="noopener">
+        <Icon name="lucide:arrow-up-right" aria-hidden="true" />
+        <span class="cr-vis-t">{t("home.criterio.public")}</span>
+      </a>
+    ) : (
+      <span class="cr-vis">
+        <Icon name="lucide:lock" aria-hidden="true" />
+        <span class="cr-vis-t">{t("home.criterio.private")}</span>
+      </span>
+    )
+  }
+</CodeWindow>

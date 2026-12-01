@@ -1,0 +1,68 @@
+---
+import { Icon } from "astro-icon/components";
+import TechLogo from "../../common/TechLogo.astro";
+import ReferenceRow from "./ReferenceRow.astro";
+import ServicePreview from "./ServicePreview.astro";
+import type { Service } from "../../../data/services";
+import { tech } from "../../../data/tech";
+import { pick } from "../../../data/types";
+import { useTranslations, type Lang } from "../../../i18n/ui";
+
+/**
+ * Tarjeta README de un servicio (pila de ServicesStack.astro). Cabecera
+ * "<usuario> / servicios / <carpeta>" y "README.md"; cuerpo en dos columnas (≥900 px): texto
+ * (~45 %: título con `#`, descripción, tecnologías con su nombre y referencias) y vista previa
+ * decorativa (~55 %). El alto lo da el contenido; la vista previa se estira a la fila y centra
+ * su contenido (estilos en ServicesStack.astro). `[data-sv-head]` es el alto de la pestaña que
+ * asoma en la pila; `.sv-dim` oscurece la tarjeta cuando queda detrás (services.ts).
+ */
+interface Props {
+  service: Service;
+  owner: string;
+  lang: Lang;
+}
+
+const { service, owner, lang } = Astro.props;
+const t = useTranslations(lang);
+const headingId = `servicio-${service.id}-title`;
+---
+
+<article id={`servicio-${service.id}`} data-sv-card aria-labelledby={headingId} class="sv-card">
+  <p data-sv-head class="flex items-center gap-2.5 border-b border-line bg-bg-2 px-5 py-3 font-mono text-sm leading-[normal] text-ink-2">
+    <Icon name="lucide:book-open" class="size-4 shrink-0 *:stroke-[1.75]" aria-hidden="true" />
+    <span class="min-w-0 truncate">
+      <span class="max-[560px]:hidden">{owner}<span class="text-ink-3">{" / "}</span></span>{t("home.services.repo")}<span
+        class="text-ink-3">{" / "}</span
+      ><b class="font-medium text-ink">{pick(service.folder, lang)}</b>
+    </span>
+    <span class="ml-auto shrink-0 pl-3 max-[420px]:hidden">{t("home.services.readme")}</span>
+  </p>
+  <div class="sv-body">
+    <div class="min-w-0 self-start">
+      <h3 id={headingId} class="sv-title">
+        <span aria-hidden="true" class="mr-[0.3em] font-mono font-normal text-ink-3">#</span>{pick(service.title, lang)}
+      </h3>
+      <p class="sv-desc text-ink-2">{pick(service.description, lang)}</p>
+      <ul class="sv-gap flex list-none flex-wrap gap-2 p-0" aria-label={t("home.services.tech")}>
+        {
+          service.tech.map((id) => (
+            <li class="sv-chip inline-flex items-center gap-2 rounded-full border border-line bg-surface-2 py-1 pr-3.5 pl-1 text-sm leading-[normal] font-medium">
+              <TechLogo id={id} decorative class="size-7 rounded-full" />
+              <span>{tech[id].label}</span>
+            </li>
+          ))
+        }
+      </ul>
+      <h4 class="sv-gap font-mono text-[13px] font-medium text-ink-3">
+        <span aria-hidden="true">## </span>{t("home.services.refs")}
+      </h4>
+      <ul class="mt-2.5 grid list-none gap-2 p-0">
+        {service.references.map((reference) => <ReferenceRow reference={reference} lang={lang} />)}
+      </ul>
+    </div>
+    <div class="sv-pv min-w-0" aria-hidden="true">
+      <ServicePreview service={service} lang={lang} />
+    </div>
+  </div>
+  <i class="sv-dim" aria-hidden="true"></i>
+</article>

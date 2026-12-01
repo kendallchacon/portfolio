@@ -1,37 +1,88 @@
 /**
- * Git log de experiencia (ExperienceLog.astro):
- * - Filtro por rama: `aria-pressed`, `hidden` en las entradas que no coinciden y anuncio
- *   "Mostrando N de M" solo tras usar el filtro (la región arranca vacía).
- * - Un enlace a `#xp-<id>` oculto por el filtro lo devuelve a `--all` antes del scroll nativo.
- * - KPIs: el valor final está en el HTML; aquí solo se anima desde 0 al verse (sin reduced-motion).
- * - Visor de adjuntos con `<dialog>`: Esc nativo, ←/→ dentro de la entrada, foco de vuelta a la miniatura.
+ * Git log de experiencia (ExperienceLog.astro). El hilo, la línea de lectura, el activo, HEAD, la
+ * barra y el tecleo del hash son el módulo compartido thread.ts (también en Criterio y Servicios).
+ * - Hilo: SVG con un tramo por par de commits visibles, del color de la rama; donde la rama
+ *   cambia, la rama vieja sale en curva a un carril lateral y la nueva vuelve en curva (fork y
+ *   merge), con el tronco tenue entre ambas. La geometría se mide al iniciar, al cambiar el
+ *   tamaño del log o de la página (filtro, historias, viewport) y al cargar las fuentes; nunca
+ *   durante el scroll.
+ * - Escenario (≥980 px y sin reduced-motion): un único listener de scroll pasivo con rAF, activo
+ *   solo con la sección cerca de la vista. En scroll solo lee `scrollY` y escribe: el recorte del
+ *   hilo hasta la línea de lectura (55 %, dos transform), las clases de los nodos que cambian, el
+ *   commit activo (borde, atenuado de los demás, HEAD y punto de la barra) y, al entrar cada
+ *   commit, el tecleo del hash y el contador de KPIs. Fuera del escenario: estado final.
+ * - Filtro por rama: la fila colapsa con transición de altura (CSS) y el hilo se rehace en cada
+ *   frame por el ResizeObserver. Anuncio "Mostrando N de M" solo tras usar el filtro.
+ * - Un enlace a `#xp-<id>` oculto por el filtro lo devuelve a `--all` (sin transición) antes
+ *   del scroll. Los puntos de la barra llevan el commit a la línea de lectura.
+ * - "Historias destacadas": apertura y cierre con altura animada (sin reduced-motion).
+ * - Visor de adjuntos con `<dialog>`: Esc nativo, ←/→ dentro de la entrada, foco de vuelta.
  */
-import { countUp } from "./count";
+import { animateCount, countUp, setCount } from "./count";
+import { createThreadLog } from "./thread";
 
 const root = document.querySelector<HTMLElement>("[data-xp]");
+const log = root?.querySelector<HTMLElement>("[data-xp-log]");
 
-if (root) {
-  const commits = [...root.querySelectorAll<HTMLLIElement>("li[data-b]")];
+if (root && log) {
+  const items = [...log.querySelectorAll<HTMLLIElement>("li[data-b]")];
+  const kpis = items.map((li) => [...li.querySelectorAll<HTMLElement>("[data-count]")]);
   const buttons = [...root.querySelectorAll<HTMLButtonElement>("button[data-b]")];
+  const dots = [...root.querySelectorAll<HTMLAnchorElement>("[data-th-dot]")];
   const brf = root.querySelector("[data-xp-brf]")!;
   const status = root.querySelector<HTMLElement>("[data-xp-status]")!;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 
-  const filter = (button: HTMLButtonElement, announce: boolean) => {
+  // Hilo, nodos, activo, HEAD, barra y hash: thread.ts. Aquí, los KPIs: en 0 mientras su commit
+  // espera bajo la línea de lectura; cuentan al entrar.
+  const thread = createThreadLog({
+    log,
+    map: root.querySelector("[data-th-map]"),
+    media: matchMedia("(min-width: 980px) and (prefers-reduced-motion: no-preference)"),
+    root: log.querySelector<HTMLElement>("[data-xp-root]"),
+    isOff: (i) => items[i].hasAttribute("data-off"),
+    onArm: (i) => kpis[i].forEach((el) => setCount(el, true)),
+    onEnter: (i) => kpis[i].forEach(animateCount),
+    onSettle: (i, pending) => {
+      if (pending) kpis[i].forEach((el) => setCount(el, false));
+    },
+  });
+  // En móvil y con reduced-motion los KPIs cuentan al asomar, como antes (count.ts).
+  if (!thread.staged) countUp(log);
+  const measure = thread.measure;
+
+  // ─── Filtro por rama ───────────────────────────────────────────────────────────────────
+  let settle = 0;
+  const filter = (button: HTMLButtonElement, announce: boolean, instant = false) => {
     const key = button.dataset.b;
     let shown = 0;
     for (const b of buttons) b.setAttribute("aria-pressed", `${b === button}`);
     brf.textContent = key === "all" ? "--all" : `--branch=${button.dataset.label}`;
-    for (const c of commits) {
-      c.hidden = key !== "all" && c.dataset.b !== key;
-      if (!c.hidden) shown++;
+    log.classList.add(instant ? "xp-instant" : "xp-anim");
+    items.forEach((li, k) => {
+      const off = key !== "all" && li.dataset.b !== key;
+      li.toggleAttribute("data-off", off);
+      li.inert = off;
+      if (off) li.setAttribute("aria-hidden", "true");
+      else li.removeAttribute("aria-hidden");
+      dots[k]?.toggleAttribute("data-off", off);
+      if (!off) shown++;
+    });
+    if (instant) {
+      void log.offsetHeight;
+      log.classList.remove("xp-instant");
+    } else {
+      clearTimeout(settle);
+      settle = window.setTimeout(() => log.classList.remove("xp-anim"), 500);
     }
     status.textContent = announce ? status.dataset.tpl!.replace("{n}", `${shown}`) : "";
+    measure();
   };
   for (const b of buttons) b.addEventListener("click", () => filter(b, true));
 
   const unhide = (hash: string) => {
     const target = hash.startsWith("#xp-") && document.getElementById(decodeURIComponent(hash.slice(1)));
-    if (target && target.hidden) filter(buttons[0], false);
+    if (target && target.hasAttribute("data-off")) filter(buttons[0], false, true);
   };
   // En captura: corre antes de que el navegador haga scroll al ancla.
   document.addEventListener(
@@ -44,14 +95,55 @@ if (root) {
   );
   addEventListener("hashchange", () => {
     const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    if (target?.hidden) {
+    if (target?.hasAttribute("data-off")) {
       unhide(location.hash);
       target.scrollIntoView();
     }
   });
 
-  // Contador de KPIs (count.ts).
-  countUp(root);
+  // ─── Historias destacadas: altura animada ──────────────────────────────────────────────
+  for (const details of log.querySelectorAll("details")) {
+    const summary = details.querySelector("summary")!;
+    const body = details.querySelector<HTMLElement>("[data-xp-story]")!;
+    let anim: Animation | undefined;
+    let closing = false;
+    summary.addEventListener("click", (e) => {
+      if (reduce.matches) return;
+      e.preventDefault();
+      const opening = !details.open || closing;
+      const from = body.getBoundingClientRect().height;
+      anim?.cancel();
+      body.style.overflow = "hidden";
+      const easing = "cubic-bezier(.2,.7,.2,1)";
+      if (opening) {
+        closing = false;
+        details.open = true;
+        const to = body.scrollHeight;
+        anim = body.animate(
+          [
+            { height: `${from}px`, opacity: from ? 1 : 0 },
+            { height: `${to}px`, opacity: 1 },
+          ],
+          { duration: 320, easing },
+        );
+        anim.onfinish = () => body.style.removeProperty("overflow");
+      } else {
+        closing = true;
+        anim = body.animate(
+          [
+            { height: `${from}px`, opacity: 1 },
+            { height: "0px", opacity: 0 },
+          ],
+          { duration: 260, easing },
+        );
+        anim.onfinish = () => {
+          closing = false;
+          details.open = false;
+          body.style.removeProperty("overflow");
+        };
+      }
+    });
+  }
 }
 
 // Visor de adjuntos.

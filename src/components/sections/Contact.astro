@@ -1,90 +1,88 @@
 ---
 import { Icon } from "astro-icon/components";
-import ButtonLink from "../common/ButtonLink.astro";
-import Tag from "../common/Tag.astro";
-import { contactFull } from "../../data/legacy/contact";
+import CopyEmail from "../common/CopyEmail.astro";
+import SectionHead from "../common/SectionHead.astro";
+import { channelHref, contact } from "../../data/contact";
+import { pick } from "../../data/types";
+import { useTranslations, type Lang } from "../../i18n/ui";
+
+/**
+ * Contacto: caja de correo con botón de copiar (CopyEmail.astro, compartida con el footer) y un
+ * panel con los canales de contact.ts. Es la última sección: el footer de la portada le sigue a
+ * 64–80 px (Footer.astro), sin el hueco entre secciones.
+ */
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
 ---
 
-<section id="contact" class="border-t border-slate-800 py-24 sm:py-32">
-  <div class="mx-auto max-w-6xl px-0 sm:px-6">
-
-    <div class="grid items-start gap-14 lg:grid-cols-2">
-
-      <!-- Columna izquierda -->
-      <div class="reveal">
-        <div class="flex items-center gap-3">
-          <span class="h-px w-6 bg-(--accent)"></span>
-          <p class="text-sm font-semibold uppercase tracking-[0.25em] text-(--accent)">
-            Contacto
-          </p>
-        </div>
-
-        <h1 class="mt-4 text-4xl font-bold tracking-tight text-white">
-          {contactFull.titulo}
-        </h1>
-
-        <p class="mt-4 max-w-md text-lg leading-8 text-slate-300">
-          {contactFull.descripcion}
-        </p>
-
-        <p class="mt-4 text-sm text-slate-400">{contactFull.disponibilidad}</p>
-
-        <div class="mt-4 flex flex-wrap gap-2">
-          {contactFull.chips.map((chip) => (
-            <Tag size="sm" featured={chip.featured}>{chip.label}</Tag>
-          ))}
-        </div>
-
-        <div class="mt-8">
-          <ButtonLink href={contactFull.ctaPrincipal.href}>
-            {contactFull.ctaPrincipal.label}
-          </ButtonLink>
-        </div>
-
-        <div class="mt-4">
-          <a
-            href={contactFull.ctaSecundario.href}
-            download
-            class="text-sm text-slate-400 underline-offset-4 transition-colors hover:text-slate-300 hover:underline"
-          >
-            {contactFull.ctaSecundario.label}
-          </a>
-        </div>
-      </div>
-
-      <!-- Columna derecha — canales -->
-      <div class="reveal" style="transition-delay: 0.15s;">
-        <p class="mb-4 text-sm font-semibold uppercase tracking-wider text-slate-500">
-          {contactFull.canalesTitulo}
-        </p>
-
-        <div class="flex flex-col gap-3">
-          {contactFull.canales.map((canal) => (
-            <a
-              href={canal.href}
-              target={canal.external ? "_blank" : undefined}
-              rel={canal.external ? "noreferrer" : undefined}
-              class="group relative overflow-hidden flex items-center gap-4 rounded-xl border border-slate-700/50 bg-slate-900/50 p-4 transition-all duration-300 hover:translate-x-1 hover:border-(--accent)/40"
-            >
-              <Icon
-                name={canal.icon}
-                class:list={["size-5 shrink-0 transition duration-300 group-hover:scale-110", canal.iconClass]}
-              />
-              <div>
-                <p class="font-semibold text-white">{canal.label}</p>
-                <p class="text-sm text-slate-400">{canal.description}</p>
-              </div>
-              <div class="card-line"></div>
-            </a>
-          ))}
-        </div>
+<section id="contacto" aria-labelledby="contacto-title" class="pt-(--space-section-top) pb-(--space-section-bottom)">
+  <div class="wrap grid grid-cols-1 items-center gap-10 min-[980px]:grid-cols-[1.1fr_0.9fr] min-[980px]:gap-16">
+    <div class="min-w-0">
+      <SectionHead
+        path={t("home.contact.path")}
+        title={t("home.contact.title")}
+        titleAccent={t("home.contact.titleAccent")}
+        lead={t("home.contact.lead")}
+        headingId="contacto-title"
+        balance
+        steadyCursor
+        accentPrompt
+      />
+      <div data-rv class="max-w-[430px]">
+        <p aria-hidden="true" class="mb-2 font-mono text-[11px] leading-none text-accent">{t("home.contact.emailTag")}</p>
+        <CopyEmail lang={lang} />
       </div>
     </div>
 
-    <!-- Bloque de cierre -->
-    <p class="reveal mt-16 text-center text-sm text-slate-500" style="transition-delay: 0.1s;">
-      {contactFull.cierreTexto}
-    </p>
-
+    <div data-rv class="min-w-0 overflow-hidden rounded-[16px] border border-line bg-surface-1">
+      <div class="flex items-center justify-between gap-4 border-b border-line px-5 py-3 font-mono text-xs text-ink-2">
+        <span class="inline-flex items-center gap-2">
+          <Icon name="lucide:folder" class="size-4 text-accent *:stroke-[1.75]" aria-hidden="true" />
+          <span>{t("home.contact.folder")}</span>
+        </span>
+        <span class="inline-flex items-center gap-2">
+          <i aria-hidden="true" class="size-1.5 rounded-full bg-accent"></i>
+          <span>{t("home.contact.status")}</span>
+        </span>
+      </div>
+      <ul aria-label={t("home.contact.channels")}>
+        {
+          contact.channels.map((channel) => {
+            const external = "external" in channel;
+            return (
+              <li class="border-line not-first:border-t">
+                <a
+                  href={channelHref(channel, lang)}
+                  target={external ? "_blank" : undefined}
+                  rel={external ? "noopener noreferrer" : undefined}
+                  download={"download" in channel ? "" : undefined}
+                  class="group grid h-14 grid-cols-[22px_78px_1fr_16px] items-center gap-3.5 px-5 no-underline transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--color-accent)_7%,var(--color-surface-1))] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                >
+                  <Icon name={channel.icon} class="size-5 text-ink-2 transition-colors group-hover:text-accent" aria-hidden="true" />
+                  <span class="text-[15px] font-medium text-ink">{pick(channel.label, lang)}</span>
+                  <span class="truncate font-mono text-[12.5px] text-ink-2 transition-colors group-hover:text-ink">
+                    {pick(channel.value, lang)}
+                  </span>
+                  <Icon
+                    name={"download" in channel ? "lucide:download" : "lucide:arrow-up-right"}
+                    class="size-4 text-ink-3 transition-colors group-hover:text-accent *:stroke-[1.75]"
+                    aria-hidden="true"
+                  />
+                  {external && <span class="sr-only">{t("a11y.newTab")}</span>}
+                </a>
+              </li>
+            );
+          })
+        }
+      </ul>
+    </div>
   </div>
 </section>
+
+<script>
+  import "../../scripts/reveal";
+</script>

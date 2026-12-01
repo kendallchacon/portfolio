@@ -67,8 +67,8 @@ export const hero = {
   },
   buttons: [
     {
-      label: { es: "Ver proyectos", en: "See projects" },
-      href: "#proyectos",
+      label: { es: "Ver experiencia", en: "See experience" },
+      href: "#experiencia",
       variant: "primary",
     },
     {

@@ -22,7 +22,6 @@ export type SectionId =
   | "servicios"
   | "sobre-mi"
   | "experiencia"
-  | "proyectos"
   | "criterio"
   | "contacto";
 

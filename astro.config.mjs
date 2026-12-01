@@ -10,6 +10,15 @@ import sitemap from '@astrojs/sitemap';
 export default defineConfig({
   site: 'https://portfolio-kendall-chacon.vercel.app',
 
+  // Páginas del sitio anterior: ahora son secciones de la portada.
+  redirects: {
+    '/perfil': '/#sobre-mi',
+    '/experiencia': '/#experiencia',
+    '/certificaciones': '/#experiencia',
+    '/proyectos': '/#experiencia',
+    '/contacto': '/#contacto',
+  },
+
   i18n: {
     defaultLocale: 'es',
     locales: ['es', 'en'],

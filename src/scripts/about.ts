@@ -6,6 +6,8 @@
  * - El log arranca con aria-live="off"; la primera acción del usuario lo pasa a "polite" y la
  *   salida se agrega un frame después para que sí se anuncie.
  * - Lo que escribe el usuario solo entra con textContent.
+ * - Fuera del intro, el log sigue al último comando: lo deja arriba si su salida no cabe (se lee
+ *   desde el principio) y, si cabe, baja hasta el final.
  */
 const log = document.querySelector<HTMLElement>("[data-about-log]");
 const tpl = document.querySelector<HTMLTemplateElement>("[data-about-tpl]");
@@ -27,16 +29,22 @@ if (log && tpl && form && input) {
   let busy = false;
   let timer = 0;
   let introRunning = false;
+  let lastCmd: HTMLElement | null = null; // línea `$ …` del último comando
+  // Padding superior del log: el comando queda justo bajo el degradado de arriba.
+  const pad = parseFloat(getComputedStyle(log).paddingTop) || 0;
 
   log.setAttribute("aria-live", "off");
 
   const later = (fn: () => void, ms: number) => {
     timer = window.setTimeout(fn, reduce ? 0 : ms);
   };
-  // Durante el intro el log no sigue el final: si no cabe (móvil), `$ whoami` queda a la vista.
+  // Durante el intro el log no se desplaza: si no cabe (móvil), `$ whoami` queda a la vista.
+  // Después, el último comando sube hasta arriba; el navegador limita el valor al máximo, así que
+  // con una salida corta el log queda al final.
   const add = (n: Node) => {
     log.append(n);
-    if (!introRunning) log.scrollTop = log.scrollHeight;
+    if (introRunning) return;
+    log.scrollTop = lastCmd ? lastCmd.offsetTop - pad : log.scrollHeight;
   };
 
   const run = (cmd: string) => {
@@ -44,11 +52,13 @@ if (log && tpl && form && input) {
     busy = true;
     const line = cmdTpl.cloneNode(true) as HTMLElement;
     const ty = line.querySelector("[data-ty]")!;
+    lastCmd = line;
     add(line);
     let i = 0;
     const done = () => {
       line.querySelector("i")?.remove();
       if (cmd === "clear") {
+        lastCmd = null;
         log.replaceChildren();
         return next();
       }
