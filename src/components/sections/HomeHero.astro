@@ -16,18 +16,20 @@ const t = useTranslations(lang);
 
 /** Icono de cada botón, según la sección a la que apunta. */
 const buttonIcon: Partial<Record<SectionId, string>> = {
-  proyectos: "heroicons:square-3-stack-3d",
+  experiencia: "heroicons:square-3-stack-3d",
   contacto: "heroicons:envelope",
 };
 ---
 
+{/* Contenido anclado abajo: hasta la franja de evidencias queda --space-section, como entre
+    secciones; en pantallas altas (100svh) el espacio sobrante va arriba. */}
 <section
   id="inicio"
-  class="relative isolate flex flex-col justify-center overflow-hidden pt-[calc(var(--header-h)+40px)] min-[761px]:min-h-svh min-[980px]:pt-[calc(var(--header-h)+44px)]"
+  class="relative isolate flex flex-col justify-end overflow-hidden pt-[calc(var(--header-h)+40px)] min-[761px]:min-h-svh min-[980px]:pt-[calc(var(--header-h)+44px)]"
 >
   <HeroGrid />
 
-  <div class="wrap relative flex flex-col items-center pb-16 text-center">
+  <div class="wrap relative flex flex-col items-center pb-(--space-section) text-center">
     <p
       class="inline-flex items-center gap-2.5 rounded-full border border-line-strong bg-surface-1 py-[7px] pr-[15px] pl-3 text-sm leading-[1.6] font-medium text-ink-2"
     >
@@ -51,7 +53,7 @@ const buttonIcon: Partial<Record<SectionId, string>> = {
         hero.buttons.map((button) => {
           const icon = buttonIcon[button.href.slice(1) as SectionId];
           return (
-            <ButtonLink href={button.href} variant={button.variant} tone="site">
+            <ButtonLink href={button.href} variant={button.variant}>
               {icon && <Icon name={icon} class="size-[1.1em] shrink-0" aria-hidden="true" />}
               <span>{pick(button.label, lang)}</span>
             </ButtonLink>

@@ -12,7 +12,8 @@ import lucide from "@iconify-json/lucide/icons.json";
  * clases que se le pasen; la escena de CIMA depende de que este marcado no cambie.
  * Modo con gutter (`startLine` o `highlight`): una `<span class="cw-l">` por línea con su número
  * real (`cw-n`, oculto a lectores) y el código (`cw-c`); las resaltadas llevan `cw-hl` y su orden
- * en `--i`, y la primera, el icono de comentario (`cw-ico`). Esos estilos viven en Criterio.astro
+ * en `--i`, y la primera, el icono de comentario (`cw-ico`); el código lleva su sangría inicial en
+ * `--ind`. Esos estilos viven en Criterio.astro
  * (solo la portada), para no tocar el CSS compartido de las demás páginas.
  */
 interface Props {
@@ -101,7 +102,9 @@ const html = gutter
         const hl = marked.has(n);
         const attrs = hl ? ` class="cw-l cw-hl" style="--i:${order++}"` : ` class="cw-l"`;
         const num = `<span class="cw-n" aria-hidden="true">${n === first ? icon : ""}${(startLine ?? 1) + i}</span>`;
-        return `<span${attrs}>${num}<span class="cw-c">${render(line)}</span></span>`;
+        // Sangría inicial (en caracteres): Criterio la usa para la sangría colgante al hacer wrap.
+        const ind = line.length - line.trimStart().length;
+        return `<span${attrs}>${num}<span class="cw-c" style="--ind:${ind}">${render(line)}</span></span>`;
       })
       .join("")}</code>`
   : snippet.lines.map(render).join("\n");

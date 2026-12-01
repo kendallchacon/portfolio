@@ -1,0 +1,153 @@
+---
+import { Image } from "astro:assets";
+import WindowBar from "../../common/WindowBar.astro";
+import type { Service } from "../../../data/services";
+import { pick, type MediaRef } from "../../../data/types";
+import { useTranslations, type Lang } from "../../../i18n/ui";
+
+/**
+ * Vista previa de un README de servicios (decorativa: la tarjeta la marca `aria-hidden`).
+ * Se "ejecuta" con `--r` (0–1, progreso de la tarjeta): services.ts lo escribe en la pila; el CSS
+ * de ServicesStack.astro deriva de ahí opacity y transform de cada pieza. Sin JS, sin pila o con
+ * reduced-motion `--r` vale 1: estado final.
+ * - api: log de API, una línea tras otra (`--k` = orden); la primera siempre se ve.
+ * - web: navegador con las capturas desplazándose (`--travel`, medido en services.ts).
+ * - mobile: teléfonos que suben; sin captura en el repo, un marcador con el nombre de la app.
+ * - ops: checks de CI (filas de 56 px) que pasan a verde y la línea final.
+ * Ningún estado deja el panel vacío: con `--r` = 0 ya hay contenido (primera línea, captura,
+ * primer teléfono asomando, checks pendientes).
+ * Tamaño natural: el panel se estira al alto de la fila y su contenido se centra dentro; el log y
+ * el CI ponen su alto si es mayor que el del texto.
+ */
+interface Props {
+  service: Service;
+  lang: Lang;
+}
+
+const { service, lang } = Astro.props;
+const t = useTranslations(lang);
+
+// Capturas: las de servicios y las de proyectos (inicio de Beto y Más), sin depender de docs/.
+const images = import.meta.glob<{ default: ImageMetadata }>("../../../assets/{services,projects}/*.{jpg,jpeg,png,webp}", {
+  eager: true,
+});
+const image = (ref: MediaRef) =>
+  (images[`../../../assets/services/${ref.file}`] ?? images[`../../../assets/projects/${ref.file}`])?.default;
+
+// Texto oscuro sobre el color del badge (AA), también en 403/409.
+const statusClass = { 200: "bg-num", 201: "bg-ok", 204: "bg-ok", 403: "bg-bad", 409: "bg-bad" } as const;
+---
+
+{
+  service.id === "api" && (
+    <div class="sv-log flex h-full flex-col overflow-hidden rounded-[14px] border border-line bg-term font-mono">
+      <WindowBar title={service.apiLog.window} size="md" />
+      <ol class="m-0 flex flex-1 list-none flex-col justify-center gap-3 px-5 py-4" style={`--n:${service.apiLog.calls.length * 2}`}>
+        {service.apiLog.calls.map((call, i) => (
+          <li>
+            <div class="sv-step break-words [overflow-wrap:anywhere]" style={`--k:${2 * i}`}>
+              <span class="font-semibold text-warn">{call.method}</span>{" "}
+              <span class="text-ink">{call.path}</span>
+            </div>
+            <div class="sv-step mt-1 pl-4" style={`--k:${2 * i + 1}`}>
+              <span class:list={["rounded-[5px] px-[7px] py-px font-semibold whitespace-nowrap text-bg", statusClass[call.status]]}>
+                {call.status} {call.reason}
+              </span>{" "}
+              <span class="text-ink-2">{pick(call.note, lang)}</span>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
+
+{
+  service.id === "web" && (
+    <div class="flex h-full min-h-[220px] flex-col overflow-hidden rounded-[14px] border border-line bg-term">
+      <div class="flex items-center gap-3 border-b border-term-line bg-term-bar px-4 py-2.5 font-mono text-[13px] leading-[normal] text-term-ink">
+        <span class="inline-flex gap-1.5">
+          <i class="size-2.5 rounded-full bg-dot-close" />
+          <i class="size-2.5 rounded-full bg-dot-min" />
+          <i class="size-2.5 rounded-full bg-dot-max" />
+        </span>
+        <span class="min-w-0 flex-1 truncate rounded-md bg-term px-3 py-1.5 text-center">{service.url}</span>
+      </div>
+      <div data-sv-frame class="relative flex-1 overflow-hidden bg-bg-2">
+        <div data-sv-scroll class="sv-scroll absolute inset-x-0 top-0">
+          {service.media.flatMap((ref) => {
+            const src = image(ref);
+            return src
+              ? [
+                  <Image
+                    src={src}
+                    alt=""
+                    widths={[480, 720, 960]}
+                    sizes="(min-width: 900px) 460px, calc(100vw - 80px)"
+                    loading="lazy"
+                    decoding="async"
+                    class="block h-auto w-full"
+                  />,
+                ]
+              : [];
+          })}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+{
+  service.id === "mobile" && (
+    <div class="relative h-full min-h-[260px] overflow-hidden">
+      <div class="absolute inset-0 flex justify-center gap-5 pt-2">
+      {service.phones.map((phone, k) => {
+        const src = phone.shot && image(phone.shot);
+        return (
+          <div class="sv-phone flex h-full flex-col items-center" style={`--k:${k}`}>
+            <div class="relative aspect-[720/1560] h-[calc(100%-28px)] w-auto overflow-hidden rounded-[22px] border-4 border-surface-3 bg-bg-2">
+              {src ? (
+                <Image src={src} alt="" width={260} loading="lazy" decoding="async" class="block size-full object-cover object-top" />
+              ) : (
+                <span class="absolute inset-0 grid place-items-center p-3 text-center font-mono text-[13px] leading-[1.4] text-ink-3">
+                  {t("home.services.pending")}
+                </span>
+              )}
+            </div>
+            <span class="mt-2 font-mono text-[13px] leading-[normal] text-ink-2">{phone.repo}</span>
+          </div>
+        );
+      })}
+      </div>
+    </div>
+  )
+}
+
+{
+  service.id === "ops" && (
+    <div class="flex h-full flex-col overflow-hidden rounded-[14px] border border-line bg-term">
+      <WindowBar title={service.ci.window} size="md" />
+      <ul class="m-0 grid flex-1 list-none grid-cols-2 content-center gap-2 p-3">
+        {service.ci.checks.map((check, k) => (
+          <li
+            class="sv-check flex h-14 items-center gap-3 rounded-[10px] border border-line bg-surface-1 px-4 font-mono text-sm leading-[normal]"
+            style={`--k:${k}`}
+          >
+            <span class="relative size-2.5 shrink-0">
+              <i class="sv-wait absolute inset-0 rounded-full border-[1.5px] border-ink-3" />
+              <i class="sv-ok absolute inset-0 rounded-full bg-ok" />
+            </span>
+            <span class="min-w-0">{pick(check, lang)}</span>
+            <b class="sv-ok ml-auto font-medium text-ok">✓</b>
+          </li>
+        ))}
+      </ul>
+      <p
+        class="sv-done border-t border-term-line px-4 py-3 font-mono text-sm leading-[normal] text-ok"
+        style={`--k:${service.ci.checks.length}`}
+      >
+        {`✓ ${pick(service.ci.done, lang)}`}
+      </p>
+    </div>
+  )
+}

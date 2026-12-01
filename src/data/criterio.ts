@@ -1,4 +1,4 @@
-import type { CodeSnippet, HttpsUrl, Localized, RepoRef } from "./types";
+import type { Branch, CodeSnippet, HttpsUrl, Localized, RepoRef } from "./types";
 
 /**
  * Quién escribió el archivo que muestra el visor:
@@ -21,6 +21,11 @@ export type CriterioFile = {
 
 export type Principle = {
   id: string;
+  /**
+   * Color del tramo del hilo (paleta de ramas de Experiencia), uno por repositorio: el hilo
+   * cambia de rama (fork y merge) cuando el criterio cambia de repo.
+   */
+  branch: Branch;
   /** Tipo de archivo que muestra el visor (fila de la guía: "tipo · repo"). */
   kind: Localized;
   title: Localized;
@@ -46,6 +51,7 @@ const lab: RepoRef = {
 export const criterio = [
   {
     id: "base-por-servicio",
+    branch: "profesional",
     kind: { es: "ADR", en: "ADR" },
     title: { es: "Cada servicio es dueño de sus datos", en: "Each service owns its data" },
     body: {
@@ -72,6 +78,7 @@ export const criterio = [
   },
   {
     id: "errores-tipados",
+    branch: "proyectos",
     kind: { es: "Dart", en: "Dart" },
     title: { es: "Los errores también son contrato", en: "Errors are part of the contract" },
     body: {
@@ -114,6 +121,7 @@ export const criterio = [
   },
   {
     id: "capas",
+    branch: "proyectos",
     kind: { es: "Estructura", en: "Structure" },
     title: { es: "Cada capa con una sola responsabilidad", en: "One responsibility per layer" },
     body: {
@@ -156,6 +164,7 @@ export const criterio = [
   },
   {
     id: "reproducible",
+    branch: "formacion",
     kind: { es: "YAML", en: "YAML" },
     title: {
       es: "Si no se puede reproducir, no está listo",

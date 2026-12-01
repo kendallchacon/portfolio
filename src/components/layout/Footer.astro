@@ -4,63 +4,50 @@ import { channelHref, contact } from "../../data/contact";
 import { profile } from "../../data/profile";
 import { pick } from "../../data/types";
 import { useTranslations, type Lang } from "../../i18n/ui";
-import { buildCommit } from "./build-commit";
 
+/**
+ * Footer.
+ * - "home" (portada): cierre discreto, sin caja. Línea divisoria, una sola línea protagonista en
+ *   mono (`$ git commit -m "gracias por leer"`, el mensaje en acento y cursor de bloque estático)
+ *   y una barra mínima (© · rol | Volver arriba). Sigue a Contacto a 64–80 px. La línea se
+ *   escribe una vez al entrar en pantalla (IntersectionObserver): una capa del color del fondo
+ *   encima se encoge por pasos (transform), un paso por carácter. Con reduced-motion, en móvil o
+ *   sin JS: estado final. Hace wrap en pantallas estrechas.
+ * - "default" (casos): nombre, canales de contacto y tagline.
+ */
 interface Props {
   lang?: Lang;
-  /**
-   * "default": nombre, canales de contacto y tagline.
-   * "home": la portada ya tiene la sección Contacto; muestra el commit real del build.
-   */
   variant?: "default" | "home";
 }
 
 const { lang = "es", variant = "default" } = Astro.props;
 const t = useTranslations(lang);
 const year = new Date().getFullYear();
-const commit = buildCommit;
-const commitLabel = commit.short
-  ? `${t("footer.commitLink").replace("{sha}", commit.short)} ${t("a11y.newTab")}`
-  : undefined;
 
 const linkClass =
   "inline-flex min-h-11 items-center gap-2 rounded-full text-ink-2 transition-colors hover:text-ink";
+const commitMsg = t("footer.commitMsg");
+// Pasos de la escritura: un carácter de `$ git commit -m "<mensaje>"` y el cursor.
+const steps = `$ git commit -m "${commitMsg}"`.length + 1;
 ---
 
 {variant === "home" ? (
-<footer class="mt-24 border-t border-line">
-  <div class="wrap flex flex-col gap-6 py-8 text-sm text-ink-2">
-    <div>
-      <p class="text-base font-semibold text-ink">{profile.name}</p>
-      <p>{pick(profile.role, lang)}</p>
-    </div>
-
-    <div class="border-t border-line pt-6">
-      <div class="rounded-3 border border-term-line bg-term px-4 py-3 font-mono text-[12.5px] leading-[1.75]">
-        <p class="text-ink-2">
-          <span class="text-accent" aria-hidden="true">$</span>{" "}<span class="text-ink">git</span>{" "}<span
-            class="text-accent">commit</span>{" "}-m{" "}<span class="text-str">"{t("footer.commitMsg")}"</span>
-        </p>
-        <p class="text-ink-2">
-          [{commit.branch ?? (commit.short ? "" : "dev")}{commit.branch && commit.short ? " " : ""}{
-            commit.short && (
-              <a
-                href={commit.url}
-                target="_blank"
-                rel="noopener"
-                aria-label={commitLabel}
-                class="rounded-sm text-accent no-underline underline-offset-4 hover:underline">{commit.short}</a>
-            )
-          }]{" "}{t("footer.commitMsg")}
-        </p>
-      </div>
-    </div>
-
-    <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-      <p>© {year} {profile.name}</p>
+<footer class="mt-10">
+  <div class="wrap border-t border-line pt-8 pb-4">
+    <p
+      data-ft-line
+      class="ft-line font-mono text-[clamp(1.125rem,1.6vw,1.5rem)] leading-[1.4] [overflow-wrap:anywhere] text-ink"
+      style={`--n:${steps}`}
+    >
+      <span aria-hidden="true" class="text-ink-3">$ </span>git commit -m{" "}<span class="text-accent">"{commitMsg}"</span><i
+        aria-hidden="true"
+        class="ml-[0.3em] inline-block h-[1em] w-[0.55em] bg-accent align-[-0.12em]"></i>
+    </p>
+    <div class="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-[13px] text-ink-2">
+      <p>{`© ${year} ${profile.name} · ${pick(profile.role, lang)}`}</p>
       <a href="#" class={linkClass}>
-        <Icon name="heroicons:arrow-up" class="size-4 shrink-0" aria-hidden="true" />
         <span>{t("footer.top")}</span>
+        <Icon name="heroicons:arrow-up" class="size-4 shrink-0" aria-hidden="true" />
       </a>
     </div>
   </div>
@@ -119,3 +106,43 @@ const linkClass =
   </div>
 </footer>
 )}
+
+<style>
+  /* Escritura de la línea (solo ≥768 px, JS y sin reduced-motion): una capa del color del fondo
+     encima de la línea se encoge desde la izquierda por pasos al añadir .ft-run. */
+  @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+    :global(html.js) .ft-line {
+      position: relative;
+      width: fit-content;
+      max-width: 100%;
+    }
+
+    :global(html.js) .ft-line::after {
+      content: "";
+      position: absolute;
+      inset: 0 -2px;
+      background: var(--color-bg);
+      transform-origin: right;
+    }
+
+    :global(html.js) .ft-line.ft-run::after {
+      transform: scaleX(0);
+      transition: transform calc(var(--n) * 40ms) steps(var(--n), jump-end);
+    }
+  }
+</style>
+
+<script>
+  // Una sola vez, al entrar la línea en pantalla.
+  const line = document.querySelector<HTMLElement>("[data-ft-line]");
+  if (line && "IntersectionObserver" in window) {
+    const io = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      line.classList.add("ft-run");
+      io.disconnect();
+    });
+    io.observe(line);
+  } else {
+    line?.classList.add("ft-run");
+  }
+</script>

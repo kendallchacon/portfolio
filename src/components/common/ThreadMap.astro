@@ -1,0 +1,39 @@
+---
+/**
+ * Barra del hilo (scripts/thread.ts): `HEAD → <hash>` del ítem activo y un punto por ítem, del
+ * color de su rama, que lleva a él (en el escenario, a la línea de lectura). Solo con JS.
+ */
+interface Props {
+  /** Nombre accesible de la navegación. */
+  label: string;
+  /** Hash inicial (el del primer ítem). */
+  hash: string;
+  items: readonly { href: string; title: string; color: string }[];
+  /** Clases extra (márgenes, visibilidad por ancho). */
+  class?: string;
+}
+
+const { label, hash, items, class: className } = Astro.props;
+---
+
+<nav
+  data-th-map
+  aria-label={label}
+  class:list={["rounded-3 border border-line bg-term px-3.5 py-3 [html:not(.js)_&]:hidden", className]}
+>
+  <p aria-hidden="true" class="font-mono text-[13px] leading-[normal] text-ink-2">
+    <span class="text-accent">HEAD</span>{" → "}<code data-th-head-hash class="text-warn">{hash}</code>
+  </p>
+  <ol class="mt-3 flex list-none flex-wrap gap-1.5 p-0">
+    {
+      items.map((item) => (
+        <li>
+          <a href={item.href} data-th-dot title={item.title} style={`--bc:${item.color}`} class="th-dot">
+            <i aria-hidden="true" />
+            <span class="sr-only">{item.title}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ol>
+</nav>

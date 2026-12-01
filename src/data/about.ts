@@ -170,12 +170,13 @@ function evidenceFor(id: TechId) {
 
 /** Salida de cada comando, por idioma. `clear` no imprime nada. */
 export function aboutOutputs(lang: Lang): Record<AboutCommand, readonly Line[]> {
-  const { degree, location } = profile;
+  const { degree } = profile;
 
+  // Corto: nombre y rol, y el título con la sigla de la universidad. Sin sede ni ubicación: la
+  // disponibilidad de la portada ya dice «Costa Rica / remoto».
   const whoami: Line[] = [
-    [`${profile.name} · ${pick(degree.title, lang)}, ${pick(degree.institution, lang)}`],
-    // Sin modalidad: «presencial o remoto» ya está en la bio (`cat sobre-mi.txt`).
-    [`${pick(profile.role, lang)} · ${location.place}`],
+    [`${profile.name} · ${pick(profile.role, lang)}`],
+    [`${pick(degree.title, lang)} · ${degree.institutionShort}`],
   ];
 
   const shortlog = [...about.shortlog].sort((a, b) => b.commits - a.commits);

@@ -1,30 +1,27 @@
 ---
-import { Image } from "astro:assets";
-import { Icon } from "astro-icon/components";
-import CodeWindow from "../common/CodeWindow.astro";
 import SectionHead from "../common/SectionHead.astro";
-import photo from "../../assets/about/kendall-profile.jpg";
-import { contact } from "../../data/contact";
+import ThreadGraph from "../common/ThreadGraph.astro";
+import ThreadMap from "../common/ThreadMap.astro";
+import PrincipleFile from "./criterio/PrincipleFile.astro";
 import { criterio } from "../../data/criterio";
 import { pick } from "../../data/types";
 import { useTranslations, type Lang } from "../../i18n/ui";
 
 /**
- * Criterio, "El hilo": cuatro principios como una revisión de código. Por principio, un panel con
- * la ventana (gutter con las líneas reales y bandas resaltadas) y el comentario del autor encima
- * de su borde inferior.
- * - Escenario (≥1024 px, JS y sin reduced-motion; solo CSS, así el alto se fija antes de pintar):
- *   guía de 264 px (filas "tipo · repo" + título, selección que se desliza, hilo con nodos y
- *   contador) | stage al alto de la ventana (menos el navbar y un margen). Recorrido de 4 × 70svh más el stage. Tramos de cada paso (t): bandas y rama
- *   0.04–0.24, comentario 0.14–0.32, reposo 0.32–0.80 sin movimiento, cruce 0.80–1.
- *   scripts/criterio.ts escribe `--t` (progreso local) en paneles y ramas, y `--fill` y `--sel` en la
- *   guía; este CSS deriva de ahí el cruce, las bandas, el comentario, la selección y la rama (nodo
- *   activo → icono del gutter).
- *   Solo opacity, transform y stroke-dashoffset.
- * - Base (móvil, reduced-motion o sin JS): paneles apilados, comentario debajo, sin línea ni rama;
- *   reveal existente (una vez). Los pasos de la guía son una fila con snap que enlaza a cada panel.
- * Paleta de la maqueta → tokens: fondo bg, superficie surface-1, borde surface-3, acento accent,
- * comentario surface-2. Todo el CSS vive aquí (solo la portada): el CSS compartido no cambia.
+ * Criterio, "Cómo decido": cuatro criterios como un git log, con el lenguaje de Experiencia
+ * (thread.ts, ThreadGraph y ThreadMap) y el archivo real de cada uno.
+ * - Escenario (≥980 px, JS y sin reduced-motion; el CSS lo activa con `html.js`): bajo la
+ *   cabecera de sección, tres zonas como en Experiencia pero con el contenido invertido: visor
+ *   fijo a la izquierda (~46 %, con `HEAD → <hash>` y un punto por criterio debajo), canaleta de
+ *   56 px con HEAD, e hilo y lista compacta a la derecha (hilo a la izquierda de los bloques, como
+ *   Experiencia: un color de rama por repositorio, fork/merge, nodos que se rellenan en la línea
+ *   de lectura, ítem activo resaltado y hash que se escribe). Visor y lista empiezan en el mismo
+ *   borde superior y el primer criterio está activo desde el inicio; criterio.ts alarga el final
+ *   de la lista lo justo para que el visor no se suba con el último. Solo opacity y transform.
+ * - Base (móvil, reduced-motion o sin JS): criterios apilados, cada uno con su archivo debajo;
+ *   hilo a la izquierda en estado final.
+ * El archivo va dos veces en el DOM (bajo el criterio y en el visor), pero solo uno se muestra:
+ * el otro lleva `display: none`, y en el visor los inactivos llevan `inert` y `aria-hidden`.
  */
 interface Props {
   lang: Lang;
@@ -32,190 +29,110 @@ interface Props {
 
 const { lang } = Astro.props;
 const t = useTranslations(lang);
-// El usuario de GitHub sale del canal de contacto (github.com/<usuario>).
-const handle = contact.channels.find((c) => c.id === "github")!.href.split("/").pop()!;
+const total = String(criterio.length).padStart(2, "0");
 
-/** "carpeta/archivo": los dos últimos segmentos de la ruta (con la barra final si es carpeta). */
-function tail(path: string): string {
-  const parts = path.replace(/\/$/, "").split("/");
-  return parts.slice(-2).join("/") + (path.endsWith("/") ? "/" : "");
+/** Hash corto decorativo (FNV-1a del id): estable entre builds; no es un commit real. */
+function hashOf(id: string): string {
+  let h = 0x811c9dc5;
+  for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0;
+  return h.toString(16).padStart(8, "0").slice(0, 7);
 }
+const entries = criterio.map((p) => ({ ...p, hash: hashOf(p.id), color: `var(--color-branch-${p.branch})` }));
 ---
 
-<section
-  id="criterio"
-  data-criterio
-  aria-labelledby="criterio-title"
-  class="pt-[88px] pb-6 min-[980px]:pt-[120px] min-[980px]:pb-10"
->
+<section id="criterio" data-criterio aria-labelledby="criterio-title" class="pt-(--space-section-top) pb-(--space-section-bottom)">
   <div class="wrap">
     <SectionHead
       path={t("home.criterio.path")}
       title={t("home.criterio.title")}
+      accent={t("home.criterio.titleAccent")}
       lead={t("home.criterio.lead")}
       headingId="criterio-title"
     />
-  </div>
-
-  <div class="wrap cr-track" data-cr-track>
-    <div class="cr-stage" data-cr-stage>
-      <nav class="cr-guide" data-cr-guide aria-label={t("home.criterio.list")}>
-        <i class="cr-line" aria-hidden="true"></i>
-        <i class="cr-fill" aria-hidden="true"></i>
-        <i class="cr-sel" aria-hidden="true"></i>
-        {
-          criterio.map(({ id, kind, title, file }, i) => (
-            <a href={`#criterio-${id}`} class="cr-step" data-cr-step style={`--k: ${i}`}>
-              <span class="cr-meta">{`${pick(kind, lang)} · ${file.snippet.repo.name}`}</span>
-              <span class="cr-label">
-                <span class="cr-num">{String(i + 1).padStart(2, "0")}</span>
-                {" "}
-                <span class="cr-name">{pick(title, lang)}</span>
-              </span>
-              <i class="cr-node" data-cr-node aria-hidden="true" />
-            </a>
-          ))
-        }
-        <p class="cr-count" aria-hidden="true">
-          <span data-cr-count>01</span>
-          {" / "}
-          {String(criterio.length).padStart(2, "0")}
-        </p>
-      </nav>
-
-      <div class="cr-panels">
-        {
-          criterio.map(({ id, title, body, file }) => {
-            const { snippet } = file;
-            const name = snippet.path.replace(/\/$/, "").split("/").pop()!;
-            const fileName = snippet.path.endsWith("/") ? `${name}/` : name;
-            const fileUrl = "fileUrl" in file ? file.fileUrl : undefined;
-            return (
-              <article
+    <div class="cr-grid *:min-w-0">
+      <div data-cr-log class="th-log cr-log relative pl-[30px] min-[980px]:pl-10">
+        <ThreadGraph />
+        <ol class="m-0 list-none p-0" aria-label={t("home.criterio.list")}>
+          {
+            entries.map(({ id, kind, title, body, file, hash, color, branch }, i) => (
+              <li
                 id={`criterio-${id}`}
-                class="cr-panel"
-                data-cr-panel
-                data-rv-stagger
-                aria-labelledby={`criterio-${id}-title`}
+                data-b={branch}
+                data-rv="x"
+                style={`--bc:${color}`}
+                class="relative scroll-mt-[60px] pb-3 min-[980px]:scroll-mt-0 min-[980px]:pb-2.5"
               >
-                <div class="cr-main">
-                  <CodeWindow
-                    snippet={snippet}
-                    class="flex flex-col overflow-hidden rounded-xl border border-line-strong bg-term cr-win"
-                    codeClass={`m-0 flex-1 font-mono text-[12.5px]/[1.7] text-term-text cr-code${snippet.kind === "md" ? " cr-wrap" : ""}`}
-                    label={t("home.criterio.code").replace("{file}", fileName)}
-                    startLine={file.startLine}
-                    highlight={file.highlight}
-                  >
-                    <span class="cr-path">
-                      {snippet.repo.name} › {tail(snippet.path)}
+                <span
+                  aria-hidden="true"
+                  data-th-node
+                  class="th-node absolute top-[26px] -left-7 z-1 size-4 rounded-full border-[3px] border-(--bc) bg-bg shadow-[0_0_0_4px_var(--color-bg)] min-[980px]:-left-9"
+                >
+                  <i class="th-fill" />
+                </span>
+                <article
+                  data-th-card
+                  aria-labelledby={`criterio-${id}-title`}
+                  class="th-card relative rounded-2 border border-line bg-surface-1 p-[18px] transition-colors duration-250 hover:border-line-strong min-[980px]:px-5 min-[980px]:py-3.5"
+                >
+                  <div class="mb-2.5 flex items-center gap-2 font-mono text-[13px] leading-[normal] whitespace-nowrap min-[980px]:mb-2 min-[980px]:text-[12.5px]">
+                    <code aria-hidden="true" data-th-hash class="text-warn">
+                      {hash}
+                    </code>
+                    <span class="rounded-full border border-[color-mix(in_srgb,var(--bc)_50%,transparent)] bg-[color-mix(in_srgb,var(--bc)_12%,transparent)] px-[9px] py-px text-(--bc)">
+                      {pick(kind, lang)}
                     </span>
-                    {fileUrl ? (
-                      <a class="cr-vis" href={fileUrl} rel="noopener">
-                        <Icon name="lucide:arrow-up-right" aria-hidden="true" />
-                        <span class="cr-vis-t">{t("home.criterio.public")}</span>
-                      </a>
-                    ) : (
-                      <span class="cr-vis">
-                        <Icon name="lucide:lock" aria-hidden="true" />
-                        <span class="cr-vis-t">{t("home.criterio.private")}</span>
-                      </span>
-                    )}
-                  </CodeWindow>
-                </div>
-                <div class="cr-comment">
-                  <p class="cr-head">
-                    <Image src={photo} alt="" width={48} height={48} fit="cover" class="cr-avatar" />
-                    <strong class="cr-handle">{handle}</strong>
-                    {" "}
-                    <span class="cr-badge">{t("home.criterio.author")}</span>
-                  </p>
-                  <h3 id={`criterio-${id}-title`} class="cr-title">
+                    <span class="min-w-0 truncate text-ink-2">{file.snippet.repo.name}</span>
+                    <span aria-hidden="true" class="ml-auto shrink-0 text-ink-3 max-[560px]:hidden">
+                      {`${String(i + 1).padStart(2, "0")} / ${total}`}
+                    </span>
+                  </div>
+                  <h3 id={`criterio-${id}-title`} class="text-[20px] tracking-[-0.02em] min-[980px]:text-[17px] min-[980px]:leading-[1.3]">
                     {pick(title, lang)}
                   </h3>
-                  <p class="cr-body">{pick(body, lang)}</p>
-                </div>
-              </article>
-            );
-          })
-        }
+                  <p class="mt-2 max-w-[62ch] text-base text-ink-soft min-[980px]:mt-1.5 min-[980px]:text-[14.5px] min-[980px]:leading-[1.5]">
+                    {pick(body, lang)}
+                  </p>
+                  <div class="cr-inline mt-4">
+                    <PrincipleFile file={file} lang={lang} />
+                  </div>
+                </article>
+              </li>
+            ))
+          }
+        </ol>
       </div>
 
-      <svg class="cr-branches" aria-hidden="true">
-        {criterio.map(() => <path class="cr-branch" data-cr-branch pathLength="1" />)}
-      </svg>
+      {/* Visor fijo (solo en el escenario): el archivo del criterio activo y la barra del hilo. */}
+      <aside data-rv class="cr-aside" aria-label={t("home.criterio.viewer")}>
+        <div class="cr-views">
+          {
+            entries.map(({ file }, i) => (
+              <div
+                data-cr-view
+                class:list={["cr-view", i === 0 && "cr-on"]}
+                inert={i > 0}
+                aria-hidden={i > 0 ? "true" : undefined}
+              >
+                <PrincipleFile file={file} lang={lang} />
+              </div>
+            ))
+          }
+        </div>
+        <ThreadMap
+          label={t("home.criterio.jump")}
+          hash={entries[0].hash}
+          items={entries.map((p) => ({ href: `#criterio-${p.id}`, title: pick(p.title, lang), color: p.color }))}
+          class="mt-3.5"
+        />
+      </aside>
     </div>
   </div>
 </section>
 
 <style is:global>
-  /* ── Base (móvil, reduced-motion, sin JS): paneles apilados, sin línea ni rama ───────────── */
-  [data-criterio] .cr-guide {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 20px;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-  }
-
-  [data-criterio] .cr-line,
-  [data-criterio] .cr-fill,
-  [data-criterio] .cr-sel,
-  [data-criterio] .cr-meta,
-  [data-criterio] .cr-node,
-  [data-criterio] .cr-count,
-  [data-criterio] .cr-branches {
+  /* ── Base (móvil, reduced-motion, sin JS): criterios apilados, archivo debajo ──────────── */
+  [data-criterio] .cr-aside {
     display: none;
-  }
-
-  [data-criterio] .cr-step {
-    display: flex;
-    flex: 0 0 auto;
-    max-width: 80%;
-    padding: 10px 14px;
-    border: 1px solid var(--color-line);
-    border-radius: 14px;
-    background: var(--color-surface-1);
-    color: var(--color-ink-2);
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 1.3;
-    text-decoration: none;
-    scroll-snap-align: start;
-  }
-
-  [data-criterio] .cr-step:hover {
-    color: var(--color-ink);
-  }
-
-  [data-criterio] .cr-num {
-    margin-right: 6px;
-    font-family: var(--font-mono);
-    font-size: 12.5px;
-    font-weight: 500;
-    color: var(--color-ink-3);
-  }
-
-  [data-criterio] .cr-panels {
-    display: grid;
-    gap: 28px;
-  }
-
-  [data-criterio] .cr-panel {
-    position: relative;
-    display: grid;
-    gap: 14px;
-    min-width: 0;
-  }
-
-  [data-criterio] .cr-main {
-    min-width: 0;
-  }
-
-  /* Ventana: radio 20 px; la barra lleva la ruta y la visibilidad del repo. */
-  [data-criterio] .cr-win {
-    border-radius: 20px;
   }
 
   [data-criterio] .cr-path {
@@ -223,6 +140,7 @@ function tail(path: string): string {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   [data-criterio] .cr-vis {
@@ -243,19 +161,18 @@ function tail(path: string): string {
     height: 14px;
   }
 
+  [data-criterio] .cr-win {
+    border-radius: 16px;
+  }
+
+  /* Sin scroll horizontal: las líneas largas hacen wrap. */
   [data-criterio] .cr-code {
-    padding: 18px 0;
-    overflow-x: auto;
+    padding: 16px 0;
+    overflow-x: hidden;
   }
 
   [data-criterio] .cr-code code {
     display: block;
-    width: max-content;
-    min-width: 100%;
-  }
-
-  [data-criterio] .cr-wrap code {
-    width: auto;
   }
 
   /* Línea: gutter (icono + número real) y código. El gutter queda fijo al desplazar. */
@@ -277,20 +194,18 @@ function tail(path: string): string {
     user-select: none;
   }
 
+  /* Código con wrap y sangría colgante: la continuación de una línea queda 2 caracteres más
+     adentro que su sangría (`--ind`, CodeWindow); el número queda alineado con la primera. */
   [data-criterio] .cw-c {
-    padding: 0 18px 0 1ch;
-    white-space: pre;
-  }
-
-  [data-criterio] .cr-wrap .cw-c {
+    padding: 0 18px 0 calc(1ch + (var(--ind, 0) + 2) * 1ch);
+    text-indent: calc((var(--ind, 0) + 2) * -1ch);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
 
   /* Banda resaltada, detrás del código: fondo neutro muy suave (ink al 7 %) con una barra de
-     2 px de acento a la izquierda del texto; así no se lee como línea añadida de un diff. Empieza
-     donde termina el gutter (6ch, opaco y fijo encima) para que la barra se vea, y es recta a la
-     izquierda para que no se curve. */
+     2 px de acento a la izquierda del texto (no se lee como línea añadida de un diff). Empieza
+     donde termina el gutter (6ch, opaco y fijo encima). */
   [data-criterio] .cw-hl::before {
     content: "";
     position: absolute;
@@ -316,61 +231,12 @@ function tail(path: string): string {
     color: var(--color-accent);
   }
 
-  /* Comentario: radio 16, borde de acento al 35 %, sin sombra. */
-  [data-criterio] .cr-comment {
-    position: relative;
-    z-index: 1;
-    padding: 16px 18px 18px;
-    border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
-    border-radius: 16px;
-    background: var(--color-surface-2);
-  }
-
-  [data-criterio] .cr-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 10px;
-    font-size: 14px;
-    line-height: 1.4;
-  }
-
-  [data-criterio] .cr-avatar {
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    object-fit: cover;
-  }
-
-  [data-criterio] .cr-handle {
-    font-weight: 600;
-    color: var(--color-ink);
-  }
-
-  [data-criterio] .cr-badge {
-    padding: 1px 8px;
-    border: 1px solid var(--color-line-strong);
-    border-radius: 999px;
-    font-size: 12px;
-    color: var(--color-ink-2);
-  }
-
-  [data-criterio] .cr-title {
-    margin-top: 12px;
-    font-size: 16px;
-    letter-spacing: -0.01em;
-    line-height: 1.35;
-  }
-
-  [data-criterio] .cr-body {
-    margin-top: 8px;
-    font-size: 15px;
-    line-height: 1.65;
-    color: var(--color-ink-2);
-  }
-
   /* Móvil: la etiqueta de visibilidad queda solo para lectores; se ve el icono. */
   @media (max-width: 560px) {
+    [data-criterio] .cr-code {
+      font-size: 11.5px;
+    }
+
     [data-criterio] .cr-vis-t {
       position: absolute;
       width: 1px;
@@ -381,306 +247,100 @@ function tail(path: string): string {
     }
   }
 
-  /* ── Escenario (≥1024 px, JS, sin reduced-motion) ──────────────────────────────────────── */
-  @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
-    /* --stick: top del sticky (navbar + margen, 84 px); el stage ocupa el resto menos 24 px.
-       --overlap: lo que el comentario se monta sobre el borde inferior de la ventana. */
-    html.js [data-criterio] {
-      --stick: calc(var(--header-h) + 16px);
-      --stage-h: calc(100svh - var(--stick) - 24px);
-      --step: 70svh;
-      --overlap: 24px;
-    }
-
-    /* Recorrido: 4 pasos de scroll más el propio stage, que se libera al final. */
-    html.js [data-criterio] .cr-track {
-      height: calc(4 * var(--step) + var(--stage-h));
-    }
-
-    html.js [data-criterio] .cr-stage {
-      position: sticky;
-      top: var(--stick);
+  /* ── Escenario (≥980 px, JS, sin reduced-motion) ─────────────────────────────────────── */
+  @media (min-width: 980px) and (prefers-reduced-motion: no-preference) {
+    /* Visor (~46 %) | canaleta de 56 px (HEAD) | hilo y bloques. En el DOM la lista va primero
+       (orden de lectura); la cuadrícula pone el visor a la izquierda. */
+    html.js [data-criterio] .cr-grid {
       display: grid;
-      grid-template-columns: 264px minmax(0, 1fr);
-      gap: 44px;
-      align-items: center;
-      height: var(--stage-h);
+      grid-template-columns: minmax(0, 0.49fr) minmax(0, 0.51fr);
+      gap: 56px;
+      align-items: start;
     }
 
-    /* Guía: tan alta como el stage. Filas de 232 × 88 px con el centro al 14, 38, 62 y 86 % del
-       alto; a su derecha, el hilo y los nodos (centro x = 247.5 px). */
-    html.js [data-criterio] .cr-guide {
-      position: relative;
+    html.js [data-criterio] .cr-grid > .cr-log {
+      grid-area: 1 / 2;
+    }
+
+    html.js [data-criterio] .cr-grid > .cr-aside {
+      grid-area: 1 / 1;
+    }
+
+    html.js [data-criterio] .cr-inline {
+      display: none;
+    }
+
+    html.js [data-criterio] .cr-aside {
+      position: sticky;
+      top: calc(var(--nav-offset) + 28px);
       display: block;
-      align-self: start;
-      height: var(--stage-h);
-      margin: 0;
-      overflow: visible;
+      transition: top 0.25s var(--ease-brand);
     }
 
-    /* Hilo base: 3 px, se desvanece en el 16 % de cada extremo. */
-    html.js [data-criterio] .cr-line {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      left: 246px;
-      display: block;
-      width: 3px;
-      background: linear-gradient(
-        transparent,
-        var(--color-surface-3) 16%,
-        var(--color-surface-3) 84%,
-        transparent
-      );
+    /* Ventanas encimadas: la activa entra con fundido y 12 px de subida; el visor mide lo que
+       la más alta. */
+    html.js [data-criterio] .cr-views {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
     }
 
-    /* Progreso: 3 px de acento sobre un halo de 9 px (accent-soft, 14 %), del primer nodo al
-       último; continuo entre nodos (`--fill` = 0–1). */
-    html.js [data-criterio] .cr-fill {
-      position: absolute;
-      top: 14%;
-      bottom: 14%;
-      left: 243px;
-      display: block;
-      width: 9px;
-      border-radius: 2px;
-      background: linear-gradient(
-        to right,
-        var(--color-accent-soft) 3px,
-        var(--color-accent) 3px 6px,
-        var(--color-accent-soft) 6px
-      );
-      transform: scaleY(var(--fill, 0));
-      transform-origin: top;
-    }
-
-    /* Selección: una tarjeta del tamaño de una fila que se desliza detrás de las filas. La capa
-       ocupa la guía, así que translateY(24 %) es un paso; `--sel` = índice + u del cruce. */
-    html.js [data-criterio] .cr-sel {
-      position: absolute;
-      inset: 0;
-      display: block;
-      pointer-events: none;
-      transform: translateY(calc(24% * var(--sel, 0)));
-      will-change: transform;
-    }
-
-    html.js [data-criterio] .cr-sel::before {
-      content: "";
-      position: absolute;
-      top: calc(14% - 44px);
-      left: 0;
-      width: 232px;
-      height: 88px;
-      border: 1px solid color-mix(in srgb, var(--color-accent) 40%, transparent);
-      border-radius: 16px;
-      background: var(--color-surface-1);
-    }
-
-    /* Fila: "tipo · repo" en mono y, debajo, número y título. Inactiva en ink-2 (8.6:1 sobre bg). */
-    html.js [data-criterio] .cr-step {
-      position: absolute;
-      top: calc(14% + 24% * var(--k) - 44px);
-      left: 0;
-      z-index: 1;
+    /* Cada ventana llena el alto del visor: sin hueco entre un archivo corto y los puntos. */
+    html.js [data-criterio] .cr-view {
       display: flex;
       flex-direction: column;
-      justify-content: center;
-      gap: 5px;
-      width: 232px;
-      max-width: none;
-      height: 88px;
-      padding: 0 12px 0 16px;
-      border: 0;
-      border-radius: 16px;
-      background: none;
-      color: var(--color-ink-2);
-      font-size: 15px;
-      line-height: 1.3;
-    }
-
-    html.js [data-criterio] .cr-meta {
-      display: block;
-      overflow: hidden;
-      font-family: var(--font-mono);
-      font-size: 12px;
-      font-weight: 500;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    html.js [data-criterio] .cr-label {
-      transition: color 0.2s;
-    }
-
-    html.js [data-criterio] .cr-num {
-      color: var(--color-ink-2);
-    }
-
-    html.js [data-criterio] .cr-step:hover .cr-label,
-    html.js [data-criterio] .cr-step[aria-current="step"] .cr-label {
-      color: var(--color-ink);
-    }
-
-    html.js [data-criterio] .cr-step[aria-current="step"] .cr-num {
-      color: var(--color-accent);
-    }
-
-    /* Nodos sobre el hilo: 5 px (escala 0.625 de 8 px); huecos si faltan, rellenos si se
-       recorrieron; el activo, de 8 px con un anillo estático de r = 15 al 30 %. */
-    html.js [data-criterio] .cr-node {
-      position: absolute;
-      top: calc(50% - 4px);
-      left: 243.5px;
-      z-index: 1;
-      display: block;
-      width: 8px;
-      height: 8px;
-      border: 1.6px solid var(--color-ink-3);
-      border-radius: 50%;
-      background: var(--color-bg);
-      transform: scale(0.625);
-      transition:
-        transform 0.2s,
-        background-color 0.2s,
-        border-color 0.2s;
-    }
-
-    html.js [data-criterio] .cr-node::after {
-      content: "";
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: 30px;
-      height: 30px;
-      margin: -15px 0 0 -15px;
-      border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
-      border-radius: 50%;
-      opacity: 0;
-    }
-
-    html.js [data-criterio] .cr-step[data-done] .cr-node,
-    html.js [data-criterio] .cr-step[aria-current="step"] .cr-node {
-      border-color: var(--color-accent);
-      background: var(--color-accent);
-    }
-
-    html.js [data-criterio] .cr-step[aria-current="step"] .cr-node {
-      transform: none;
-    }
-
-    html.js [data-criterio] .cr-step[aria-current="step"] .cr-node::after {
-      opacity: 1;
-    }
-
-    /* Contador al pie de la guía: el número actual en ink. */
-    html.js [data-criterio] .cr-count {
-      position: absolute;
-      bottom: 0;
-      left: 16px;
-      display: block;
-      font-family: var(--font-mono);
-      font-size: 12px;
-      color: var(--color-ink-2);
-    }
-
-    html.js [data-criterio] [data-cr-count] {
-      color: var(--color-ink);
-    }
-
-    html.js [data-criterio] .cr-panels {
-      gap: 0;
-    }
-
-    /* Cruce atado 1:1 al scroll: u = smoothstep((t − 0.80) / 0.20). El saliente sube 34 px y se
-       apaga; el entrante sube desde +34 px y aparece. El primero no entra y el último no sale. */
-    html.js [data-criterio] :is(.cr-panel, .cr-branch) {
-      --t: 0;
-      --can-in: 1;
-      --can-out: 1;
-      --lo: clamp(0, calc((var(--t) - 0.8) / 0.2), 1);
-      --li: clamp(0, calc((var(--t) + 0.2) / 0.2), 1);
-      --uo: calc(var(--lo) * var(--lo) * (3 - 2 * var(--lo)) * var(--can-out));
-      --ui: calc(1 - (1 - var(--li) * var(--li) * (3 - 2 * var(--li))) * var(--can-in));
-      opacity: calc(var(--ui) * (1 - var(--uo)));
-    }
-
-    html.js [data-criterio] :is(.cr-panel, .cr-branch):first-child {
-      --can-in: 0;
-    }
-
-    html.js [data-criterio] :is(.cr-panel, .cr-branch):last-child {
-      --can-out: 0;
-    }
-
-    html.js [data-criterio] .cr-panel {
       grid-area: 1 / 1;
-      align-self: center;
-      gap: 0;
-      transform: translateY(calc(34px * (1 - var(--ui)) - 34px * var(--uo)));
-      will-change: transform, opacity;
+      opacity: 0;
+      transform: translateY(12px);
+      transition:
+        opacity 0.3s,
+        transform 0.45s var(--ease-brand);
     }
 
-    /* El reveal no actúa aquí: el scroll manda. */
-    html.js [data-criterio] .cr-panels .cr-panel > * {
+    html.js [data-criterio] .cr-view.cr-on {
       opacity: 1;
       transform: none;
-      transition: none;
     }
 
-    /* Código: escala con el alto de la ventana (line-height 1.7 de la clase). Margen inferior =
-       solape + 20 px: la última línea, aunque haga wrap, queda siempre sobre el comentario. */
-    html.js [data-criterio] .cr-code {
-      padding-bottom: calc(var(--overlap) + 20px);
-      font-size: clamp(12px, 1.6svh, 15px);
+    html.js [data-criterio] .cr-view > .cr-win {
+      flex: 1;
     }
 
-    /* Bandas e icono: t 0.04 → 0.24. */
-    html.js [data-criterio] .cw-hl::before {
-      transform: scaleX(clamp(0, calc((var(--t) - 0.04) / 0.2), 1));
+    /* Código: escala con el alto de la ventana, para que el visor quepa en pantallas bajas. */
+    html.js [data-criterio] .cr-view .cr-code {
+      padding: 12px 0;
+      font-size: clamp(11px, 1.6svh, 12.5px);
+      line-height: 1.65;
     }
 
-    html.js [data-criterio] .cw-ico {
-      opacity: clamp(0, calc((var(--t) - 0.04) / 0.2), 1);
-      transform: scale(calc(0.6 + 0.4 * clamp(0, calc((var(--t) - 0.04) / 0.2), 1)));
+    /* Pantallas bajas: interlineado algo menor, para que visor y puntos quepan desde el primer
+       criterio. */
+    @media (max-height: 820px) {
+      html.js [data-criterio] .cr-view .cr-code {
+        line-height: 1.55;
+      }
     }
 
-    /* Comentario: superpuesto --overlap al borde inferior; fundido y subida de 14 px,
-       t 0.14 → 0.32. */
-    html.js [data-criterio] .cr-panels .cr-panel > .cr-comment {
-      margin: calc(-1 * var(--overlap)) 12px 0 40px;
-      opacity: clamp(0, calc((var(--t) - 0.14) / 0.18), 1);
-      transform: translateY(calc((1 - clamp(0, calc((var(--t) - 0.14) / 0.18), 1)) * 14px));
+    /* Bandas e icono del archivo activo: se dibujan al mostrarse. */
+    html.js [data-criterio] .cr-view .cw-hl::before {
+      transform: scaleX(0);
+      transition: transform 0.5s var(--ease-brand) 0.12s;
     }
 
-    html.js [data-criterio] .cr-title {
-      font-size: 17px;
+    html.js [data-criterio] .cr-view.cr-on .cw-hl::before {
+      transform: none;
     }
 
-    html.js [data-criterio] .cr-body {
-      font-size: 15px;
+    html.js [data-criterio] .cr-view .cw-ico {
+      opacity: 0;
+      transform: scale(0.6);
+      transition:
+        opacity 0.3s 0.3s,
+        transform 0.35s var(--ease-brand) 0.3s;
     }
 
-    /* Rama: del nodo activo al icono del gutter; se dibuja t 0.04 → 0.24 (pathLength = 1). */
-    html.js [data-criterio] .cr-branches {
-      position: absolute;
-      inset: 0;
-      display: block;
-      width: 100%;
-      height: 100%;
-      overflow: visible;
-      pointer-events: none;
-    }
-
-    html.js [data-criterio] .cr-branch {
-      fill: none;
-      stroke: var(--color-accent);
-      /* 65 %; en 0 antes de empezar, para que el extremo redondeado no deje un punto. */
-      stroke-opacity: calc(0.65 * clamp(0, calc((var(--t) - 0.04) * 100), 1));
-      stroke-width: 1.5;
-      stroke-linecap: round;
-      stroke-dasharray: 1;
-      stroke-dashoffset: calc(1 - clamp(0, calc((var(--t) - 0.04) / 0.2), 1));
+    html.js [data-criterio] .cr-view.cr-on .cw-ico {
+      opacity: 1;
+      transform: none;
     }
   }
 </style>

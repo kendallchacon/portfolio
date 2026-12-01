@@ -1,0 +1,82 @@
+---
+import type { Reference } from "../../../data/services";
+import { pick } from "../../../data/types";
+import { experienceHref, useTranslations, type Lang } from "../../../i18n/ui";
+
+/**
+ * Referencia verificable de un README de servicios: "↳ nombre · detalle" y, a la derecha, una
+ * etiqueta con el tipo (privado, público, sitio, PR, historia…). Solo los destinos públicos son
+ * enlaces: un repo privado nunca lleva href, y una experiencia sin ancla publicada es texto.
+ */
+interface Props {
+  reference: Reference;
+  lang: Lang;
+}
+
+const { reference: ref, lang } = Astro.props;
+const t = useTranslations(lang);
+
+/** Separa "nombre · detalle" por el primer separador; sin separador, la etiqueta va entera. */
+function splitLabel(label: string): [string, string | undefined] {
+  const i = label.indexOf(" · ");
+  return i < 0 ? [label, undefined] : [label.slice(0, i), label.slice(i + 3)];
+}
+
+let name: string;
+let detail: string | undefined;
+let href: string | undefined;
+let tag: string;
+
+switch (ref.kind) {
+  case "repo":
+    name = ref.repo.name;
+    detail = ref.detail ? pick(ref.detail, lang) : undefined;
+    if (ref.repo.visibility === "public") {
+      href = ref.repo.url;
+      tag = t("home.services.tag.public");
+    } else {
+      tag = t("home.services.tag.private");
+    }
+    break;
+  case "link":
+    [name, detail] = splitLabel(pick(ref.label, lang));
+    href = ref.href;
+    tag = t("home.services.tag.site");
+    break;
+  case "doc":
+    [name, detail] = splitLabel(pick(ref.label, lang));
+    href = ref.href;
+    tag = t("home.services.tag.doc");
+    break;
+  case "experience":
+    [name, detail] = splitLabel(pick(ref.label, lang));
+    href = experienceHref(ref.id, lang);
+    tag = t(ref.icon === "pr" ? "home.services.tag.pr" : ref.icon === "issue" ? "home.services.tag.issue" : "home.services.tag.experience");
+    break;
+}
+
+const isExternal = href?.startsWith("https://");
+---
+
+<li
+  class="sv-ref grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-2.5 rounded-[10px] border border-line bg-term px-3.5 py-2.5 font-mono text-base leading-[1.45]"
+>
+  <span aria-hidden="true" class="text-ink-3">↳</span>
+  <span class="min-w-0">
+    {
+      href ? (
+        <a
+          href={href}
+          rel={isExternal ? "noopener" : undefined}
+          class="font-medium text-ink underline decoration-line-strong underline-offset-[3px] transition-colors duration-200 hover:text-accent hover:decoration-accent"
+        >
+          {name}
+        </a>
+      ) : (
+        <span class="font-medium text-ink">{name}</span>
+      )
+    }
+    {detail && <span class="text-ink-2">{` · ${detail}`}</span>}
+  </span>
+  <span class="rounded-full border border-line px-2.5 py-0.5 text-[12.5px] whitespace-nowrap text-ink-2">{tag}</span>
+</li>

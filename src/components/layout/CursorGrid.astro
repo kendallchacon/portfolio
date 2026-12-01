@@ -1,0 +1,80 @@
+---
+/**
+ * Spotlight de celdas en todo el sitio (prototipo: `.cursor-grid`). Capa fija detrás del
+ * contenido con una trama de celdas tipo mapa de contribuciones, visible solo en un círculo
+ * alrededor del cursor. El color sale de `--color-ok`; la trama es una máscara (solo alfa),
+ * así que no lleva ningún color propio. La mueve src/scripts/cursor-grid.ts.
+ * Solo con puntero fino y sin reduced-motion; apagada sobre la portada (#inicio) y con la
+ * paleta o el visor de adjuntos abiertos.
+ */
+
+// Opacidad de cada celda del mosaico de 8×8 (128 px, celdas de 12 px cada 16 px), por columnas.
+// Mismos niveles que el prototipo.
+const CELLS = [
+  [0.05, 0.05, 0.16, 0.05, 0.05, 0.05, 0.05, 0.05],
+  [0.05, 0.05, 0.05, 0.05, 0.05, 0.3, 0.05, 0.05],
+  [0.16, 0.5, 0.16, 0.05, 0.8, 0.05, 0.3, 0.05],
+  [0.05, 0.05, 0.05, 0.3, 0.05, 0.16, 0.16, 0.05],
+  [0.05, 0.05, 0.05, 0.05, 0.16, 0.05, 0.05, 0.16],
+  [0.05, 0.05, 0.3, 0.16, 0.05, 0.16, 0.05, 0.3],
+  [0.16, 0.05, 0.8, 0.05, 0.05, 0.3, 0.05, 0.05],
+  [0.05, 0.16, 0.3, 0.16, 0.3, 0.05, 0.16, 0.16],
+];
+
+const rects = CELLS.flatMap((column, c) =>
+  column.map((a, r) => `<rect x='${c * 16}' y='${r * 16}' width='12' height='12' rx='2.5' fill-opacity='${a}'/>`),
+).join("");
+const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='128' height='128'>${rects}</svg>`;
+const pattern = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+---
+
+<div data-cursor-grid aria-hidden="true" class="cursor-grid" style={`--cg-pattern: ${pattern}`}></div>
+
+<style>
+  .cursor-grid {
+    display: none;
+  }
+
+  @media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .cursor-grid {
+      display: block;
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background: var(--color-ok);
+      /* Trama (se desplaza con el scroll vía --sy) ∩ círculo alrededor del cursor. */
+      mask-image:
+        var(--cg-pattern),
+        radial-gradient(
+          200px circle at var(--cx, -500px) var(--cy, -500px),
+          #000 0,
+          rgb(0 0 0 / 0.55) 40%,
+          transparent 100%
+        );
+      mask-size:
+        128px 128px,
+        100% 100%;
+      mask-repeat: repeat, no-repeat;
+      mask-position:
+        0 var(--sy, 0),
+        0 0;
+      mask-composite: intersect;
+      opacity: 0;
+      transition: opacity 0.5s ease;
+    }
+
+    .cursor-grid.on {
+      opacity: 1;
+    }
+
+    /* Paleta de comandos o visor de adjuntos abiertos. */
+    :global(html:has(dialog[open])) .cursor-grid {
+      opacity: 0;
+    }
+  }
+</style>
+
+<script>
+  import "../../scripts/cursor-grid";
+</script>

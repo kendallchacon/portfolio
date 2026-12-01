@@ -15,25 +15,18 @@ export type Reference =
       icon?: "pr" | "issue";
     };
 
-export type ApiLogStep =
-  /** Comentario visible entre flujos (p. ej. `# identity`). */
-  | { type: "comment"; text: string }
-  | { type: "request"; method: "GET" | "POST"; path: string; note?: Localized }
-  | {
-      type: "response";
-      status: 200 | 201 | 204 | 403 | 409;
-      reason: "OK" | "Created" | "No Content" | "Forbidden" | "Conflict";
-      note: Localized;
-    };
-
-/** Paso de la franja de entrega de imágenes; `note` se lee solo con lector de pantalla. */
-export type DeliveryStep = {
-  icon: "push" | "image" | "registry" | "manifest";
-  label: Localized;
-  note?: Localized;
+/** Una llamada del log de API: la solicitud y su respuesta (dos líneas del log). */
+export type ApiCall = {
+  method: "GET" | "POST";
+  path: string;
+  status: 200 | 201 | 204 | 403 | 409;
+  reason: "OK" | "Created" | "No Content" | "Forbidden" | "Conflict";
+  note: Localized;
 };
 
 type ServiceBase = {
+  /** Carpeta del README en la cabecera de la tarjeta (`<usuario> / servicios / <carpeta>`). */
+  folder: Localized;
   title: Localized;
   description: Localized;
   tech: readonly TechId[];
@@ -43,17 +36,25 @@ type ServiceBase = {
 export type Service =
   | (ServiceBase & {
       id: "api";
-      /** Ventana animada: título de la barra y pasos de solicitud/respuesta. */
-      apiLog: { window: string; steps: readonly ApiLogStep[] };
+      /** Log de la vista previa: título de la barra y llamadas en orden. */
+      apiLog: { window: string; calls: readonly ApiCall[] };
     })
-  | (ServiceBase & { id: "web"; media?: readonly MediaRef[] })
-  | (ServiceBase & { id: "mobile"; media?: readonly MediaRef[] })
+  | (ServiceBase & {
+      id: "web";
+      /** Dirección en la barra del navegador de la vista previa. */
+      url: string;
+      /** Capturas, de arriba abajo: la vista previa las desplaza dentro del marco. */
+      media: readonly MediaRef[];
+    })
+  | (ServiceBase & {
+      id: "mobile";
+      /** Un teléfono por app; sin captura en el repo, la vista previa muestra un marcador. */
+      phones: readonly { repo: string; shot?: MediaRef }[];
+    })
   | (ServiceBase & {
       id: "ops";
-      /** Mini panel de CI: título de la ventana y checks que pasan. */
-      ci: { window: string; checks: readonly Localized[] };
-      /** Franja bajo el CI: qué publica el repo de práctica (no despliega). */
-      delivery: { source: string; label: Localized; steps: readonly DeliveryStep[] };
+      /** Panel de CI: título de la ventana, checks que pasan y la línea final. */
+      ci: { window: string; checks: readonly Localized[]; done: Localized };
     });
 
 export type ServiceId = Service["id"];
@@ -64,6 +65,7 @@ const matchgoMobile: RepoRef = { name: "matchgo-mobile", visibility: "private" }
 export const services: readonly Service[] = [
   {
     id: "api",
+    folder: { es: "backend-y-apis", en: "backend-and-apis" },
     title: { es: "Backend y APIs", en: "Backend and APIs" },
     description: {
       es: "APIs REST en microservicios .NET: autenticación con JWT (RS256 y refresh con rotación), autorización por rol de equipo y contratos OpenAPI documentados.",
@@ -83,41 +85,26 @@ export const services: readonly Service[] = [
       window: "matchgo · api · /api/v1",
       // Rutas y códigos verificados en los controladores de Identity y Competition de matchgo-backend.
       // La base común ([Route("api/v1")]) va en la barra; las filas muestran la ruta relativa.
-      // {id} = {teamId:guid} del controlador (con {teamId} la fila hace wrap a 1000 px).
-      steps: [
-        { type: "comment", text: "# identity" },
-        { type: "request", method: "POST", path: "/auth/login" },
+      // {id} = {teamId:guid} del controlador.
+      calls: [
+        { method: "POST", path: "/auth/login", status: 200, reason: "OK", note: both("access + refresh") },
         {
-          type: "response",
-          status: 200,
-          reason: "OK",
-          note: both("access + refresh"),
-        },
-        { type: "request", method: "POST", path: "/auth/refresh" },
-        {
-          type: "response",
+          method: "POST",
+          path: "/auth/refresh",
           status: 200,
           reason: "OK",
           note: { es: "refresh rotado", en: "refresh rotated" },
         },
-        { type: "request", method: "POST", path: "/auth/logout" },
         {
-          type: "response",
-          status: 204,
-          reason: "No Content",
-          note: { es: "revocada", en: "revoked" },
-        },
-        { type: "comment", text: "# competition" },
-        { type: "request", method: "POST", path: "/teams/{id}/invitations" },
-        {
-          type: "response",
+          method: "POST",
+          path: "/teams/{id}/invitations",
           status: 201,
           reason: "Created",
           note: both("status: pending"),
         },
-        { type: "request", method: "POST", path: "/teams/{id}/invitations" },
         {
-          type: "response",
+          method: "POST",
+          path: "/teams/{id}/invitations",
           status: 403,
           reason: "Forbidden",
           note: { es: "solo capitán", en: "captain only" },
@@ -127,6 +114,7 @@ export const services: readonly Service[] = [
   },
   {
     id: "web",
+    folder: { es: "aplicaciones-web", en: "web-apps" },
     title: { es: "Aplicaciones web", en: "Web applications" },
     description: {
       es: "Paneles administrativos, catálogos con filtros y juegos web conectados a un backend que valida.",
@@ -137,8 +125,17 @@ export const services: readonly Service[] = [
       { kind: "link", label: both("betoymas.com"), href: "https://betoymas.com/" },
       { kind: "experience", label: both("Flameware · PR #17"), id: "flameware", icon: "pr" },
     ],
-    // Captura activada por decisión del autor.
+    url: "betoymas.com",
+    // Capturas activadas por decisión del autor: inicio del cliente (src/assets/projects) y
+    // catálogo de juegos (src/assets/services). La vista previa es decorativa: los alt quedan
+    // para cuando se usen como contenido.
     media: [
+      {
+        file: "beto-inicio.jpg",
+        alt: { es: "Dashboard del cliente de Beto y Más", en: "Beto y Más customer dashboard" },
+        width: 1400,
+        height: 729,
+      },
       {
         file: "beto-juegos.jpg",
         alt: {
@@ -152,6 +149,7 @@ export const services: readonly Service[] = [
   },
   {
     id: "mobile",
+    folder: { es: "apps-moviles", en: "mobile-apps" },
     title: { es: "Apps móviles", en: "Mobile apps" },
     description: {
       es: "Flutter y Android nativo con Kotlin, por capas, con errores tipados y en dos idiomas.",
@@ -169,14 +167,16 @@ export const services: readonly Service[] = [
         },
       },
     ],
-    // Capturas decorativas (alt vacío), activadas por decisión del autor.
-    media: [
-      { file: "01.jpg", alt: both(""), width: 720, height: 1560 },
-      { file: "06.jpg", alt: both(""), width: 720, height: 1560 },
+    // MatchGo: captura 01, aprobada por el autor (decorativa, alt vacío). CIMA: no hay capturas en
+    // el repo; la vista previa deja un marcador hasta que existan.
+    phones: [
+      { repo: "matchgo-mobile", shot: { file: "01.jpg", alt: both(""), width: 720, height: 1560 } },
+      { repo: "cima-mobile" },
     ],
   },
   {
     id: "ops",
+    folder: { es: "infraestructura", en: "infrastructure" },
     title: {
       es: "Infraestructura y trabajo en equipo",
       en: "Infrastructure and teamwork",
@@ -199,7 +199,9 @@ export const services: readonly Service[] = [
     ],
     // Los 6 checks coinciden con el workflow de matchgo-backend (restore+build, estilo, tests con
     // PostgreSQL, auditoría NuGet, config de Compose e imágenes). Etiquetas cortas: caben en una
-    // línea en las celdas de 2 columnas del prototipo.
+    // línea en las celdas de 2 columnas. La línea final resume docker-kubernetes-lab:
+    // publish-images.yml publica en GHCR al hacer push a main y los manifiestos de kubernetes/
+    // referencian esas imágenes (no se aplican solos).
     ci: {
       window: "Backend CI · validate",
       checks: [
@@ -210,25 +212,7 @@ export const services: readonly Service[] = [
         both("compose cfg"),
         both("docker images"),
       ],
-    },
-    // Verificado en docker-kubernetes-lab: publish-images.yml construye y publica en GHCR al hacer
-    // push a main; los manifiestos de kubernetes/ referencian esas imágenes, no se aplican solos.
-    delivery: {
-      source: "# docker-kubernetes-lab",
-      label: {
-        es: "Publicación de imágenes en docker-kubernetes-lab",
-        en: "Image publishing in docker-kubernetes-lab",
-      },
-      steps: [
-        { icon: "push", label: { es: "push a main", en: "push to main" } },
-        { icon: "image", label: { es: "imágenes Docker", en: "Docker images" } },
-        { icon: "registry", label: both("GHCR") },
-        {
-          icon: "manifest",
-          label: { es: "manifiestos K8s", en: "K8s manifests" },
-          note: { es: "(usan las imágenes de GHCR)", en: "(use the GHCR images)" },
-        },
-      ],
+      done: { es: "imágenes publicadas · manifiestos listos", en: "images published · manifests ready" },
     },
   },
 ];
