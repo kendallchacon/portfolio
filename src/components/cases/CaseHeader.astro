@@ -1,14 +1,14 @@
 ---
 import { Icon } from "astro-icon/components";
+import PromptPath from "../common/PromptPath.astro";
 import SceneBrowsers from "../projects/SceneBrowsers.astro";
 import SceneCode from "../projects/SceneCode.astro";
 import ScenePhones from "../projects/ScenePhones.astro";
 import ScenePipeline from "../projects/ScenePipeline.astro";
 import type { CaseStudy } from "../../data/cases";
-import { experienceLog } from "../../data/experience";
 import type { Project } from "../../data/projects";
 import { pick } from "../../data/types";
-import { experienceHref, sectionHref, useTranslations, type Lang } from "../../i18n/ui";
+import { useTranslations, type Lang } from "../../i18n/ui";
 
 /**
  * Cabecera del caso. Una sola estructura para todos los proyectos; solo cambian los datos.
@@ -18,22 +18,21 @@ import { experienceHref, sectionHref, useTranslations, type Lang } from "../../i
  *   columna izquierda crece.
  * - <1024 px: una columna en el orden del DOM: cabecera, figura, "Mi parte".
  * «Volver» lleva al commit del proyecto en Experiencia (la sección Proyectos ya no existe).
- * La figura es la misma escena de la tarjeta (`view-transition-name` compartido con ella),
- * decorativa salvo las capturas con alt. Su video usa el `data-src` de la tarjeta y se activa en
- * scripts/projects.ts (`preload="none"` y poster).
+ * La figura es la misma escena que tenía la tarjeta de la portada, decorativa salvo las capturas
+ * con alt (sin `view-transition-name`: no hay transición entre páginas, ver global.css). Su video usa el `data-src` de la tarjeta y se activa en
+ * scripts/case-pages.ts (`preload="none"` y poster).
  */
 interface Props {
   project: Project;
   study: CaseStudy;
+  /** Commit del proyecto en Experiencia (`/#xp-<id>`), o la sección si no lo tiene. */
+  backHref: string;
   lang: Lang;
 }
 
-const { project: p, study, lang } = Astro.props;
+const { project: p, study, backHref, lang } = Astro.props;
 const t = useTranslations(lang);
 const scene = p.scene;
-// Commit del proyecto en el git log de Experiencia; sin él, la sección.
-const commit = experienceLog.find((e) => e.project === p.slug);
-const backHref = (commit && experienceHref(commit.id, lang)) ?? sectionHref("experiencia", lang);
 // Con `figureTravel` la figura sticky vive en un contenedor de su alto + ese recorrido (ver cases.ts).
 // Sin él no hay contenedor y la figura es hija directa de la cuadrícula, como siempre.
 const travel = study.figureTravel;
@@ -67,8 +66,9 @@ const main = p.myPart
       </a>
 
       <header class="pt-[30px]">
-        <p class="mb-4 font-mono text-sm leading-[normal] font-medium text-accent">{pick(study.meta, lang)}</p>
-        <h1 id="case-title" class="text-[clamp(46px,6.2vw,88px)] leading-[0.98] tracking-[-0.05em]">{p.name}</h1>
+        <PromptPath path={`cd ~/casos/${p.slug}`} typed={false} steadyCursor />
+        <h1 id="case-title" class="mt-2.5 text-[clamp(46px,6.2vw,88px)] leading-[0.98] tracking-[-0.05em]">{p.name}</h1>
+        <p class="mt-4 font-mono text-sm text-ink-2">{pick(study.meta, lang)}</p>
         <p class="mt-[22px] max-w-[52ch] text-[19px]/[1.55] text-ink-2">{pick(study.lead, lang)}</p>
       </header>
     </div>
@@ -76,7 +76,6 @@ const main = p.myPart
     <Holder {...holderProps}>
       <div
         aria-hidden={scene.type === "browsers" || scene.type === "pipeline" ? undefined : "true"}
-        style={`view-transition-name:project-${p.slug}`}
         class="scene relative h-[540px] min-w-0 overflow-hidden rounded-1 border border-line max-[1023px]:h-[440px] max-[560px]:h-[360px] min-[1024px]:sticky min-[1024px]:top-[calc(var(--header-h)+24px)] min-[1024px]:col-start-2 min-[1024px]:row-span-2 min-[1024px]:row-start-1 min-[1024px]:self-start"
       >
         {scene.type === "phones" && <ScenePhones scene={scene} lang={lang} />}

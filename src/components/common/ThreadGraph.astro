@@ -88,13 +88,14 @@
       opacity 0.25s;
   }
 
-  /* Puntos de la barra: uno por ítem; el activo lleva un anillo. */
+  /* Puntos de la barra: uno por ítem; el activo lleva un anillo. La caja es de 24 px (objetivo
+     táctil mínimo, WCAG 2.5.8); el punto visible sigue siendo de 10 px. */
   .th-dot {
     position: relative;
     display: grid;
     place-items: center;
-    width: 14px;
-    height: 14px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
     transition: opacity 0.3s;
   }
@@ -109,7 +110,7 @@
   .th-dot::after {
     content: "";
     position: absolute;
-    inset: -3px;
+    inset: 4px;
     border: 1.5px solid var(--bc);
     border-radius: 50%;
     opacity: 0;
@@ -159,8 +160,11 @@
         border-color 0.25s;
     }
 
+    /* 0,9 y no menos: con 0,6 el texto secundario de las tarjetas atenuadas bajaba a 2,7–3,5:1.
+       A 0,9 todo el texto de la tarjeta (ink-3 incluido) sigue ≥4,5:1; el activo se distingue por
+       su anillo, su nodo relleno y HEAD. */
     html.js .th-focus .th-card:not(.th-act) {
-      opacity: 0.6;
+      opacity: 0.9;
     }
 
     html.js .th-log .th-card.th-act::after {

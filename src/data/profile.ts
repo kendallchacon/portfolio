@@ -124,7 +124,7 @@ export const evidence: readonly Evidence[] = [
   {
     id: "award",
     title: { es: "1.er lugar Infocontexto 2026", en: "1st place Infocontexto 2026" },
-    detail: both("Universidad Nacional"),
+    detail: { es: "Evento académico de la UNA", en: "UNA academic event" },
   },
 ];
 

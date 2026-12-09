@@ -18,6 +18,9 @@ import { useTranslations, type Lang } from "../../i18n/ui";
  *   La barra lateral muestra `HEAD → <hash>` y un punto por commit para saltar.
  * - Fuera del escenario (móvil, reduced-motion): estado final, hilo completo y nodos rellenos.
  * - Sin JS: la línea de siempre (CSS), sin filtro.
+ * Abre en "Destacado" (las entradas con `featured`); "Todo" y cada rama siguen en el filtro. Los
+ * rótulos son llanos (Todo, Profesional, Proyectos…) y conservan el color de su rama; el
+ * `$ git log --graph <opción>` de arriba es decorativo y lo reescribe experience.ts.
  */
 interface Props {
   lang: Lang;
@@ -26,18 +29,27 @@ interface Props {
 const { lang } = Astro.props;
 const t = useTranslations(lang);
 
-// Ramas en el orden del filtro; los contadores salen de los datos.
+// Filtros en orden: Destacado, Todo y las ramas; los contadores salen de los datos. `flag` es la
+// opción decorativa que se muestra en `$ git log --graph`.
 const branchOrder: readonly Branch[] = ["profesional", "proyectos", "logros", "docencia", "formacion"];
 const total = experienceLog.length;
 const countLabel = (n: number) => t(n === 1 ? "home.xp.count.one" : "home.xp.count.other").replace("{n}", `${n}`);
+const featuredLabel = t("home.xp.featured");
 const filters = [
-  { key: "all", label: "--all", name: t("home.xp.all"), color: "var(--color-ink)", count: total },
+  {
+    key: "featured",
+    label: featuredLabel,
+    flag: `--grep=${featuredLabel.toLowerCase()}`,
+    color: "var(--color-accent)",
+    count: experienceLog.filter((e) => e.featured).length,
+  },
+  { key: "all", label: t("home.xp.all"), flag: "--all", color: "var(--color-ink)", count: total },
   ...branchOrder.map((b) => {
     const label = t(`home.xp.branch.${b}`);
     return {
       key: b,
       label,
-      name: label,
+      flag: `--branch=${label.toLowerCase()}`,
       color: `var(--color-branch-${b})`,
       count: experienceLog.filter((e) => e.branch === b).length,
     };
@@ -66,7 +78,7 @@ const filters = [
           aria-hidden="true"
           class="mb-3.5 rounded-3 border border-line bg-term px-3.5 py-3 font-mono text-[13.5px] leading-[1.6] text-ink max-[979px]:hidden"
         >
-          <span class="text-ok">$</span>{" "}git log --graph{" "}<span data-xp-brf class="whitespace-nowrap text-accent">--all</span><i
+          <span class="text-ok">$</span>{" "}git log --graph{" "}<span data-xp-brf class="whitespace-nowrap text-accent">--grep={featuredLabel.toLowerCase()}</span><i
             class="ml-0.5 inline-block h-[1.1em] w-[0.55em] bg-accent align-[-0.15em] motion-safe:animate-[blink_1s_steps(1)_infinite]"
           ></i>
         </p>
@@ -80,16 +92,16 @@ const filters = [
               <button
                 type="button"
                 data-b={f.key}
-                data-label={f.label}
-                aria-pressed={f.key === "all" ? "true" : "false"}
-                class="relative flex shrink-0 cursor-pointer items-center gap-3 rounded-3 px-3 py-2 font-mono text-[14.5px] leading-[normal] font-medium whitespace-nowrap text-ink-2 transition-colors duration-200 hover:bg-surface-1 hover:text-ink focus-visible:-outline-offset-2 aria-pressed:bg-surface-2! aria-pressed:text-ink aria-pressed:shadow-[inset_0_0_0_1px_var(--color-line-strong)] max-[979px]:bg-surface-1 min-[980px]:px-3.5 min-[980px]:py-[11px]"
+                data-flag={f.flag}
+                aria-pressed={f.key === "featured" ? "true" : "false"}
+                class="relative flex shrink-0 cursor-pointer items-center gap-3 rounded-3 px-3 py-2 text-[15px] leading-[normal] font-medium whitespace-nowrap text-ink-2 transition-colors duration-200 hover:bg-surface-1 hover:text-ink focus-visible:-outline-offset-2 aria-pressed:bg-surface-2! aria-pressed:text-ink aria-pressed:shadow-[inset_0_0_0_1px_var(--color-line-strong)] max-[979px]:bg-surface-1 min-[980px]:px-3.5 min-[980px]:py-[11px]"
               >
                 <i aria-hidden="true" class="size-2.5 shrink-0 rounded-full" style={`background:${f.color}`} />
                 <span aria-hidden="true">{f.label}</span>
                 <b aria-hidden="true" class="ml-auto text-[12.5px] font-medium text-ink-2 max-[979px]:hidden">
                   {f.count}
                 </b>
-                <span class="sr-only">{`${f.name}, ${countLabel(f.count)}`}</span>
+                <span class="sr-only">{`${f.label}, ${countLabel(f.count)}`}</span>
               </button>
             ))
           }
@@ -165,6 +177,21 @@ const filters = [
 
   [data-xp] li[data-off] .xp-row {
     grid-template-rows: 0fr;
+  }
+
+  /* Con JS la sección abre en "Destacado": hasta que experience.ts fija el estado real
+     (data-xp-ready), las entradas no destacadas ya nacen colapsadas, sin parpadeo ni salto. */
+  html.js [data-xp-log]:not([data-xp-ready]) li:not([data-f]) .xp-row {
+    grid-template-rows: 0fr;
+  }
+
+  html.js [data-xp-log]:not([data-xp-ready]) li:not([data-f]) .xp-clip {
+    overflow: hidden;
+  }
+
+  html.js [data-xp-log]:not([data-xp-ready]) li:not([data-f]) .xp-fade,
+  html.js [data-xp-log]:not([data-xp-ready]) li:not([data-f]) .th-node {
+    opacity: 0;
   }
 
   [data-xp] .xp-fade,

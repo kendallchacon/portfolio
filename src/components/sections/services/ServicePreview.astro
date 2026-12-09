@@ -3,7 +3,7 @@ import { Image } from "astro:assets";
 import WindowBar from "../../common/WindowBar.astro";
 import type { Service } from "../../../data/services";
 import { pick, type MediaRef } from "../../../data/types";
-import { useTranslations, type Lang } from "../../../i18n/ui";
+import type { Lang } from "../../../i18n/ui";
 
 /**
  * Vista previa de un README de servicios (decorativa: la tarjeta la marca `aria-hidden`).
@@ -12,7 +12,7 @@ import { useTranslations, type Lang } from "../../../i18n/ui";
  * reduced-motion `--r` vale 1: estado final.
  * - api: log de API, una línea tras otra (`--k` = orden); la primera siempre se ve.
  * - web: navegador con las capturas desplazándose (`--travel`, medido en services.ts).
- * - mobile: teléfonos que suben; sin captura en el repo, un marcador con el nombre de la app.
+ * - mobile: teléfonos que suben (solo apps con captura; con uno solo queda centrado).
  * - ops: checks de CI (filas de 56 px) que pasan a verde y la línea final.
  * Ningún estado deja el panel vacío: con `--r` = 0 ya hay contenido (primera línea, captura,
  * primer teléfono asomando, checks pendientes).
@@ -25,7 +25,6 @@ interface Props {
 }
 
 const { service, lang } = Astro.props;
-const t = useTranslations(lang);
 
 // Capturas: las de servicios y las de proyectos (inicio de Beto y Más), sin depender de docs/.
 const images = import.meta.glob<{ default: ImageMetadata }>("../../../assets/{services,projects}/*.{jpg,jpeg,png,webp}", {
@@ -102,17 +101,11 @@ const statusClass = { 200: "bg-num", 201: "bg-ok", 204: "bg-ok", 403: "bg-bad", 
     <div class="relative h-full min-h-[260px] overflow-hidden">
       <div class="absolute inset-0 flex justify-center gap-5 pt-2">
       {service.phones.map((phone, k) => {
-        const src = phone.shot && image(phone.shot);
-        return (
+        const src = image(phone.shot);
+        return src && (
           <div class="sv-phone flex h-full flex-col items-center" style={`--k:${k}`}>
             <div class="relative aspect-[720/1560] h-[calc(100%-28px)] w-auto overflow-hidden rounded-[22px] border-4 border-surface-3 bg-bg-2">
-              {src ? (
-                <Image src={src} alt="" width={260} loading="lazy" decoding="async" class="block size-full object-cover object-top" />
-              ) : (
-                <span class="absolute inset-0 grid place-items-center p-3 text-center font-mono text-[13px] leading-[1.4] text-ink-3">
-                  {t("home.services.pending")}
-                </span>
-              )}
+              <Image src={src} alt="" width={260} loading="lazy" decoding="async" class="block size-full object-cover object-top" />
             </div>
             <span class="mt-2 font-mono text-[13px] leading-[normal] text-ink-2">{phone.repo}</span>
           </div>

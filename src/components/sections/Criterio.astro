@@ -60,7 +60,7 @@ const entries = criterio.map((p) => ({ ...p, hash: hashOf(p.id), color: `var(--c
                 data-b={branch}
                 data-rv="x"
                 style={`--bc:${color}`}
-                class="relative scroll-mt-[60px] pb-3 min-[980px]:scroll-mt-0 min-[980px]:pb-2.5"
+                class="relative scroll-mt-[76px] pb-3 min-[980px]:scroll-mt-4 min-[980px]:pb-2.5"
               >
                 <span
                   aria-hidden="true"
@@ -150,6 +150,13 @@ const entries = criterio.map((p) => ({ ...p, hash: hashOf(p.id), color: `var(--c
     gap: 6px;
     color: var(--color-ink-2);
     text-decoration: none;
+  }
+
+  /* Enlace de solo ícono a GitHub: objetivo mínimo de 24 px (WCAG 2.5.8). */
+  [data-criterio] a.cr-vis {
+    justify-content: center;
+    min-width: 24px;
+    min-height: 24px;
   }
 
   [data-criterio] a.cr-vis:hover {

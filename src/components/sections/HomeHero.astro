@@ -25,6 +25,7 @@ const buttonIcon: Partial<Record<SectionId, string>> = {
     secciones; en pantallas altas (100svh) el espacio sobrante va arriba. */}
 <section
   id="inicio"
+  aria-labelledby="inicio-title"
   class="relative isolate flex flex-col justify-end overflow-hidden pt-[calc(var(--header-h)+40px)] min-[761px]:min-h-svh min-[980px]:pt-[calc(var(--header-h)+44px)]"
 >
   <HeroGrid />
@@ -39,6 +40,7 @@ const buttonIcon: Partial<Record<SectionId, string>> = {
 
     {/* Degradado solo en pantalla normal; con colores forzados vuelve al texto del sistema. */}
     <h1
+      id="inicio-title"
       class="mt-[22px] max-w-[20ch] bg-linear-to-b from-white from-30% to-ink-2 bg-clip-text text-[clamp(34px,4.3vw,58px)] leading-[1.04] tracking-[-0.045em] text-transparent forced-colors:bg-none forced-colors:text-[CanvasText]"
     >
       {pick(hero.headline, lang)}

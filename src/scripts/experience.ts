@@ -11,9 +11,11 @@
  *   hilo hasta la línea de lectura (55 %, dos transform), las clases de los nodos que cambian, el
  *   commit activo (borde, atenuado de los demás, HEAD y punto de la barra) y, al entrar cada
  *   commit, el tecleo del hash y el contador de KPIs. Fuera del escenario: estado final.
- * - Filtro por rama: la fila colapsa con transición de altura (CSS) y el hilo se rehace en cada
- *   frame por el ResizeObserver. Anuncio "Mostrando N de M" solo tras usar el filtro.
- * - Un enlace a `#xp-<id>` oculto por el filtro lo devuelve a `--all` (sin transición) antes
+ * - Filtro: "Destacado" (las entradas con `data-f`), "Todo" o una rama. Abre en "Destacado" (se
+ *   aplica antes de crear el hilo, sin transición); si la URL apunta a una entrada que no es
+ *   destacada, abre en "Todo". La fila colapsa con transición de altura (CSS) y el hilo se rehace
+ *   en cada frame por el ResizeObserver. Anuncio "Mostrando N de M" solo tras usar el filtro.
+ * - Un enlace a `#xp-<id>` oculto por el filtro lo devuelve a "Todo" (sin transición) antes
  *   del scroll. Los puntos de la barra llevan el commit a la línea de lectura.
  * - "Historias destacadas": apertura y cierre con altura animada (sin reduced-motion).
  * - Visor de adjuntos con `<dialog>`: Esc nativo, ←/→ dentro de la entrada, foco de vuelta.
@@ -30,8 +32,39 @@ if (root && log) {
   const buttons = [...root.querySelectorAll<HTMLButtonElement>("button[data-b]")];
   const dots = [...root.querySelectorAll<HTMLAnchorElement>("[data-th-dot]")];
   const brf = root.querySelector("[data-xp-brf]")!;
+  const allButton = buttons.find((b) => b.dataset.b === "all")!;
+  const featuredButton = buttons.find((b) => b.dataset.b === "featured")!;
   const status = root.querySelector<HTMLElement>("[data-xp-status]")!;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+
+  // ─── Filtro ────────────────────────────────────────────────────────────────────────────
+  // `apply` solo fija el estado (botones, entradas, puntos, anuncio); `filter` le suma la
+  // transición y rehace el hilo. `apply` corre una vez antes de crear el hilo: así thread.ts parte
+  // del estado real y no arma entradas que nacen ocultas.
+  let measure = () => {};
+  let settle = 0;
+  const apply = (button: HTMLButtonElement, announce: boolean) => {
+    const key = button.dataset.b;
+    let shown = 0;
+    for (const b of buttons) b.setAttribute("aria-pressed", `${b === button}`);
+    brf.textContent = button.dataset.flag!;
+    items.forEach((li, k) => {
+      const off = key === "all" ? false : key === "featured" ? !li.hasAttribute("data-f") : li.dataset.b !== key;
+      li.toggleAttribute("data-off", off);
+      li.inert = off;
+      if (off) li.setAttribute("aria-hidden", "true");
+      else li.removeAttribute("aria-hidden");
+      dots[k]?.toggleAttribute("data-off", off);
+      if (!off) shown++;
+    });
+    status.textContent = announce ? status.dataset.tpl!.replace("{n}", `${shown}`) : "";
+  };
+
+  // Abre en "Destacado", salvo que la URL apunte a una entrada que no lo es.
+  const hashTarget = location.hash.startsWith("#xp-") ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+  const showAll = !!hashTarget && !hashTarget.hasAttribute("data-f");
+  apply(showAll ? allButton : featuredButton, false);
+  log.setAttribute("data-xp-ready", "");
 
   // Hilo, nodos, activo, HEAD, barra y hash: thread.ts. Aquí, los KPIs: en 0 mientras su commit
   // espera bajo la línea de lectura; cuentan al entrar.
@@ -49,25 +82,14 @@ if (root && log) {
   });
   // En móvil y con reduced-motion los KPIs cuentan al asomar, como antes (count.ts).
   if (!thread.staged) countUp(log);
-  const measure = thread.measure;
+  measure = thread.measure;
+  // La URL con ancla a una entrada oculta por el filtro inicial: el navegador ya hizo scroll con
+  // la fila colapsada; se repite con "Todo" a la vista.
+  if (showAll) requestAnimationFrame(() => hashTarget!.scrollIntoView({ behavior: "instant" }));
 
-  // ─── Filtro por rama ───────────────────────────────────────────────────────────────────
-  let settle = 0;
   const filter = (button: HTMLButtonElement, announce: boolean, instant = false) => {
-    const key = button.dataset.b;
-    let shown = 0;
-    for (const b of buttons) b.setAttribute("aria-pressed", `${b === button}`);
-    brf.textContent = key === "all" ? "--all" : `--branch=${button.dataset.label}`;
     log.classList.add(instant ? "xp-instant" : "xp-anim");
-    items.forEach((li, k) => {
-      const off = key !== "all" && li.dataset.b !== key;
-      li.toggleAttribute("data-off", off);
-      li.inert = off;
-      if (off) li.setAttribute("aria-hidden", "true");
-      else li.removeAttribute("aria-hidden");
-      dots[k]?.toggleAttribute("data-off", off);
-      if (!off) shown++;
-    });
+    apply(button, announce);
     if (instant) {
       void log.offsetHeight;
       log.classList.remove("xp-instant");
@@ -75,14 +97,13 @@ if (root && log) {
       clearTimeout(settle);
       settle = window.setTimeout(() => log.classList.remove("xp-anim"), 500);
     }
-    status.textContent = announce ? status.dataset.tpl!.replace("{n}", `${shown}`) : "";
     measure();
   };
   for (const b of buttons) b.addEventListener("click", () => filter(b, true));
 
   const unhide = (hash: string) => {
     const target = hash.startsWith("#xp-") && document.getElementById(decodeURIComponent(hash.slice(1)));
-    if (target && target.hasAttribute("data-off")) filter(buttons[0], false, true);
+    if (target && target.hasAttribute("data-off")) filter(allButton, false, true);
   };
   // En captura: corre antes de que el navegador haga scroll al ancla.
   document.addEventListener(

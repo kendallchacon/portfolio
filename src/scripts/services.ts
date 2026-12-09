@@ -15,7 +15,7 @@
  *   transform (translate3d) y opacity, y `--r` en la vista previa que cambia, sin repetir valores.
  *   will-change solo en la tarjeta del frente y sus vecinas mientras el escenario está fijo.
  *   · tarjeta k: entra desde abajo (smoothstep); las anteriores, con profundidad d, escala
- *     1 − 0.035·d, una pestaña (alto de la cabecera) más arriba por nivel y oscurecidas hasta 0.5.
+ *     1 − 0.035·d, una pestaña (alto de la cabecera) más arriba por nivel y oscurecidas hasta 0.25.
  *     La pila visible (pestañas + frente) se centra en el escenario. Si una anterior es más alta
  *     que la del frente, sube lo justo para no asomar por debajo.
  *   · rail: centrado con la tarjeta del frente (transform); tinta del hilo hasta el activo,
@@ -49,7 +49,9 @@ if (root && track && stage && stack && rail) {
   const mode = matchMedia("(min-width: 768px) and (prefers-reduced-motion: no-preference)");
   const n = cards.length;
   const SCALE = 0.035;
-  const DIM = 0.5;
+  // Oscurecido máximo de las tarjetas que asoman como pestañas. Con 0,5 el texto de su cabecera
+  // (ink-2) bajaba a ~3,5:1; con 0,25 queda ≥4,5:1.
+  const DIM = 0.25;
   const EASE = 0.15; // fracción del camino por cuadro a 60 fps
   const EPS = 0.0005;
 

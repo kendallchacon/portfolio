@@ -4,17 +4,20 @@ import CaseDecisions from "./CaseDecisions.astro";
 import CaseHeader from "./CaseHeader.astro";
 import CaseLimits from "./CaseLimits.astro";
 import CaseProblem from "./CaseProblem.astro";
-import CaseShots from "./CaseShots.astro";
+import CaseLinks from "./CaseLinks.astro";
 import CaseSpec from "./CaseSpec.astro";
+import CaseStack from "./CaseStack.astro";
 import type { CaseStudy } from "../../data/cases";
+import { experienceLog } from "../../data/experience";
 import type { Project } from "../../data/projects";
-import { useTranslations, type Lang } from "../../i18n/ui";
+import { experienceHref, sectionHref, useTranslations, type Lang } from "../../i18n/ui";
 
 /**
- * Contenido compartido de las rutas `/proyectos/<slug>` y `/en/proyectos/<slug>`: cabecera,
- * franja de datos y "El proyecto en detalle" (problema, qué construí, capturas, decisiones y límites). La
- * estructura es la misma para todos los casos; "Capturas" se omite si el caso no tiene `shots`.
- * `data-case` activa el video de la cabecera en scripts/projects.ts (mismo observer que la
+ * Contenido compartido de las rutas `/proyectos/<slug>` y `/en/proyectos/<slug>`. Estructura única:
+ * contexto en una línea y "Mi parte" (cabecera) → Evidencia (datos, repositorios y, si las hay,
+ * capturas) → "El proyecto en detalle" (problema, qué construí, decisiones y límites) → Stack →
+ * Enlaces. Una sección se omite si el caso no tiene su dato (p. ej. sin `shots` no hay capturas).
+ * `data-case` activa el video de la cabecera en scripts/case-pages.ts (mismo observer que la
  * portada, sin el pipeline). Con reduced-motion el video no se descarga: queda el poster.
  */
 interface Props {
@@ -25,10 +28,13 @@ interface Props {
 
 const { project, study, lang } = Astro.props;
 const t = useTranslations(lang);
+// «Volver» lleva al commit del proyecto en Experiencia; sin él, a la sección.
+const commit = experienceLog.find((e) => e.project === project.slug);
+const backHref = (commit && experienceHref(commit.id, lang)) ?? sectionHref("experiencia", lang);
 ---
 
 <article data-case data-glow aria-labelledby="case-title" class="pb-10 [--wrap-max:1120px]">
-  <CaseHeader project={project} study={study} lang={lang} />
+  <CaseHeader project={project} study={study} backHref={backHref} lang={lang} />
   <CaseSpec project={project} study={study} lang={lang} />
 
   <section id="capo" aria-labelledby="capo-title" class="pt-12 pb-6">
@@ -36,21 +42,16 @@ const t = useTranslations(lang);
       <h2 id="capo-title" class="mb-[30px] text-[clamp(26px,2.6vw,34px)] tracking-[-0.035em]">{t("case.hood")}</h2>
       <CaseProblem problem={study.hood.problem} lang={lang} />
       <CaseBuilt built={study.hood.built} lang={lang} />
-      <div>
-        {
-          study.hood.shots && study.hood.shots.length > 0 && (
-            <CaseShots shots={study.hood.shots} note={study.hood.shotsNote} lang={lang} />
-          )
-        }
-        <CaseDecisions items={study.hood.decisions} lang={lang} />
-        <CaseLimits items={study.hood.limits} lang={lang} />
-      </div>
+      <CaseDecisions items={study.hood.decisions} lang={lang} />
+      <CaseLimits items={study.hood.limits} lang={lang} />
     </div>
   </section>
+  <CaseStack study={study} lang={lang} />
+  <CaseLinks project={project} backHref={backHref} lang={lang} />
 </article>
 
 <script>
-  import "../../scripts/projects";
+  import "../../scripts/case-pages";
   import "../../scripts/reveal";
   import "../../scripts/glow";
   import { countUp } from "../../scripts/count";
