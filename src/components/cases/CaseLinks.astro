@@ -1,0 +1,47 @@
+---
+import { Icon } from "astro-icon/components";
+import type { Project } from "../../data/projects";
+import { pick } from "../../data/types";
+import { useTranslations, type Lang } from "../../i18n/ui";
+
+/**
+ * "Enlaces": cierre del caso. Siempre el regreso a su commit en Experiencia (`#xp-<id>`); además,
+ * solo lo público y verificado de `projects.ts`: el sitio en producción (`links`) y los repos con
+ * `url`. Los repos privados no llevan enlace. Mismo botón `.btn` que el resto del sitio.
+ */
+interface Props {
+  project: Project;
+  backHref: string;
+  lang: Lang;
+}
+
+const { project: p, backHref, lang } = Astro.props;
+const t = useTranslations(lang);
+const external = [
+  ...p.links.map((l) => ({ label: pick(l.label, lang), href: l.href })),
+  ...p.repos.flatMap(({ repo }) => (repo.visibility === "public" ? [{ label: repo.name, href: repo.url }] : [])),
+];
+---
+
+<section aria-labelledby="case-links-title" class="wrap pt-12">
+  <h2 id="case-links-title" class="mb-[30px] text-[clamp(26px,2.6vw,34px)] tracking-[-0.035em]">{t("case.links")}</h2>
+  <ul role="list" class="flex flex-wrap gap-3">
+    <li>
+      <a href={backHref} class="btn pri sm">
+        <Icon name="lucide:arrow-left" class="size-4 *:stroke-[1.75]" aria-hidden="true" />
+        {t("case.backLabel")}
+      </a>
+    </li>
+    {
+      external.map((l) => (
+        <li>
+          <a href={l.href} target="_blank" rel="noopener noreferrer" class="btn sm">
+            {l.label}
+            <span class="sr-only">{t("a11y.newTab")}</span>
+            <Icon name="lucide:arrow-up-right" class="size-4 *:stroke-[1.75]" aria-hidden="true" />
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</section>

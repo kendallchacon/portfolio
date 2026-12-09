@@ -1,23 +1,20 @@
 ---
 import { Icon } from "astro-icon/components";
-import TechLogo from "../common/TechLogo.astro";
 import CaseSegments from "./CaseSegments.astro";
+import CaseShots from "./CaseShots.astro";
 import type { CaseStudy } from "../../data/cases";
 import type { Project } from "../../data/projects";
 import { pick } from "../../data/types";
-import { tech as techData } from "../../data/tech";
 import { useTranslations, type Lang } from "../../i18n/ui";
 
 /**
- * Ficha del caso, a ancho completo bajo la cabecera. Todo son tarjetas sueltas (`.case-card` de
+ * Evidencia del caso, a ancho completo bajo la cabecera. Todo son tarjetas sueltas (`.case-card` de
  * global.css, con borde que sigue al cursor por glow.ts) separadas por gap, sin líneas internas:
  * - 3 tarjetas de datos. Cada cifra cuenta de 0 al valor al verse (count.ts) y lleva debajo su
  *   medidor: barra al `percent` % o `of` segmentos con `on` encendidos; la de estado lleva el punto
  *   verde de la tarjeta de proyecto.
- * - Contexto del equipo como línea de texto.
- * - "Stack del proyecto": encabezado suelto y 4 tarjetas por capa en una sola fila desde 1100 px
- *   (Backend ocupa 2 columnas; Móvil, Web e Infra, 1), con los chips en horizontal y wrap, a la
- *   misma altura. La nota de evidencia, con candado, es una línea de texto bajo ellas.
+ * - Contexto del equipo y nota de repositorios (con candado) como líneas de texto.
+ * - "Capturas", solo si el caso las tiene.
  * Las tarjetas entran en cascada (`data-rv-stagger`, reveal.ts). Todo sale de `cases.ts`, salvo el
  * equipo (`projects.ts`). Sin JS se ve el estado final.
  */
@@ -30,19 +27,14 @@ interface Props {
 const { project: p, study, lang } = Astro.props;
 const t = useTranslations(lang);
 const nf = new Intl.NumberFormat(lang);
-// Stack de 4 capas: Backend ocupa 2 columnas. Stack de 3: las capas se reparten según sus chips y la
-// última baja a ancho completo entre 640 y 1099 px.
-const fourLayers = study.stack.length === 4;
-const stackCols = fourLayers
-  ? "min-[640px]:grid-cols-3 min-[1100px]:grid-cols-[2.2fr_1fr_1fr_1fr]"
-  : "min-[640px]:grid-cols-2 min-[1100px]:grid-cols-[1fr_1.35fr_0.55fr]";
-const stackSpan = (i: number) =>
-  fourLayers
-    ? i === 0 && "min-[640px]:col-span-3 min-[1100px]:col-span-1"
-    : i === study.stack.length - 1 && "min-[640px]:max-[1099px]:col-span-2";
+// Candado solo si todos los repos son privados; con repos públicos, el icono de repositorio.
+const allPrivate = p.repos.length > 0 && p.repos.every(({ repo }) => repo.visibility === "private");
 ---
 
-<section aria-label={t("case.data")} class="wrap mt-10">
+<section aria-labelledby="case-evidence-title" class="wrap pt-12">
+  <h2 id="case-evidence-title" class="mb-[30px] text-[clamp(26px,2.6vw,34px)] tracking-[-0.035em]">
+    {t("case.evidence")}
+  </h2>
   <dl data-rv-stagger class="grid grid-cols-1 gap-4 min-[760px]:grid-cols-3">
     {
       study.facts.map((f) => {
@@ -100,36 +92,13 @@ const stackSpan = (i: number) =>
   </dl>
   {p.team && !study.omitTeamLine && <p class="mt-4 text-sm text-ink-2">{pick(p.team.label, lang)}</p>}
 
-  <p id="case-stack" class="mt-10 mb-4 font-mono text-[13px] text-ink-2">{t("home.projects.stack")}</p>
-  <ul
-    role="list"
-    aria-labelledby="case-stack"
-    data-rv-stagger
-    class:list={["grid grid-cols-1 gap-4", stackCols]}
-  >
-    {
-      study.stack.map((g, i) => (
-        <li class:list={["case-card glow min-w-0", stackSpan(i)]}>
-          <p class="mb-4 flex items-center gap-2 font-mono text-[13px] text-ink-2">
-            <Icon name={g.icon} class="size-[18px] shrink-0 text-accent *:stroke-[1.75]" aria-hidden="true" />
-            {pick(g.layer, lang)}
-          </p>
-          <ul role="list" class="flex flex-wrap gap-x-2.5 gap-y-1.5">
-            {g.tech.map((id) => (
-              <li class="inline-flex items-center gap-2.5 rounded-full border border-line bg-surface-2 py-1.5 pr-3.5 pl-1.5 text-[14.5px] font-medium">
-                <TechLogo id={id} class="size-7 rounded-full" decorative />
-                <span>{techData[id].label}</span>
-              </li>
-            ))}
-          </ul>
-        </li>
-      ))
-    }
-  </ul>
-
   <div class="mt-4 flex items-center gap-2.5 text-sm text-ink-2">
-    <Icon name="lucide:lock" class="size-4 shrink-0 text-ink-3 *:stroke-[1.75]" aria-hidden="true" />
-    <h2 class="sr-only">{t("case.evidence")}</h2>
+    <Icon name={allPrivate ? "lucide:lock" : "lucide:git-branch"} class="size-4 shrink-0 text-ink-3 *:stroke-[1.75]" aria-hidden="true" />
     <p>{pick(study.evidence, lang)}</p>
   </div>
+  {
+    study.hood.shots && study.hood.shots.length > 0 && (
+      <CaseShots shots={study.hood.shots} note={study.hood.shotsNote} lang={lang} />
+    )
+  }
 </section>

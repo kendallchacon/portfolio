@@ -64,9 +64,10 @@ const nf = (decimals = 0) =>
 <li
   id={`xp-${entry.id}`}
   data-b={entry.branch}
+  data-f={entry.featured ? "" : undefined}
   data-rv="x"
   style={`--bc:var(--color-branch-${entry.branch})`}
-  class="relative scroll-mt-[60px] min-[980px]:scroll-mt-0"
+  class="relative scroll-mt-[76px] min-[980px]:scroll-mt-4"
 >
   <span
     aria-hidden="true"

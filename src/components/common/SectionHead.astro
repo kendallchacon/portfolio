@@ -1,6 +1,8 @@
 ---
+import PromptPath from "./PromptPath.astro";
+
 /**
- * Encabezado de sección de la portada: ruta tipo terminal, título y entrada.
+ * Encabezado de sección de la portada: ruta tipo terminal (PromptPath), título y entrada.
  * Entra con reveal (`data-rv`) y la ruta se teclea al verse (`data-type`, reveal.ts);
  * el texto completo siempre está en el DOM.
  */
@@ -35,15 +37,7 @@ const parts = at < 0 ? null : [title.slice(0, at), accent!, title.slice(at + acc
 
 {/* Separación cabecera → contenido: token --space-head (global.css). */}
 <header data-rv class:list={["mb-(--space-head)", className]}>
-  <p data-type class="inline-flex min-h-[1.6em] items-center gap-[0.5em] font-mono text-sm font-medium text-accent">
-    <span aria-hidden="true" class={accentPrompt ? "text-accent" : "text-ok"}>$</span>
-    <span class="pt">{path}</span><i
-      aria-hidden="true"
-      class={steadyCursor
-        ? "ml-0.5 inline-block h-[1em] w-[0.55em] bg-accent"
-        : "ml-0.5 inline-block h-[1em] w-[0.55em] bg-accent motion-safe:animate-[blink_1s_steps(1)_infinite]"}
-    ></i>
-  </p>
+  <PromptPath path={path} steadyCursor={steadyCursor} accentPrompt={accentPrompt} />
   {/* text-pretty por defecto: solo evita una palabra huérfana; `balance` reparte las líneas. */}
   <h2
     id={headingId}

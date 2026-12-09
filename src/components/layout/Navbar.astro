@@ -70,17 +70,17 @@ const cv = contact.channels.find((channel) => channel.id === "cv");
         data-open-palette
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+K Meta+K"
-        aria-label={t("palette.open")}
         class="hidden cursor-pointer items-center gap-2 rounded-full border border-line px-3 py-1.5 text-ink-2 transition-colors hover:border-line-strong hover:text-ink min-[1100px]:pr-1.5 min-[1280px]:-ml-32 min-[1280px]:w-56 [.js_&]:min-[980px]:inline-flex"
       >
         <Icon name="heroicons:magnifying-glass" class="size-4 shrink-0" aria-hidden="true" />
-        {/* Texto visible solo desde 1280 px; su nombre ya está en el aria-label del botón. */}
-        <span aria-hidden="true" class="hidden flex-1 text-left text-sm text-ink-2 min-[1280px]:block">
+        {/* El nombre accesible sale del contenido visible (WCAG 2.5.3, etiqueta en el nombre): el texto
+            desde 1280 px y el atajo; por debajo de 1280 px lo da el texto solo para lectores. */}
+        <span class="sr-only min-[1280px]:hidden">{t("palette.open")}</span>
+        <span class="hidden flex-1 text-left text-sm text-ink-2 min-[1280px]:block">
           {t("nav.search")}
         </span>
         <kbd
           data-kbd
-          aria-hidden="true"
           class="hidden min-w-13 rounded-md bg-surface-3 px-1.5 py-0.5 text-center font-mono text-[11px] font-medium min-[1100px]:inline-block"
         >
           Ctrl K
@@ -106,6 +106,8 @@ const cv = contact.channels.find((channel) => channel.id === "cv");
 </header>
 
 <script>
+  import "../../scripts/anchors";
+
   const nav = document.querySelector<HTMLElement>("[data-nav]");
   const indicator = nav?.querySelector<HTMLElement>("[data-nav-indicator]");
 

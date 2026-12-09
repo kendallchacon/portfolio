@@ -2,15 +2,16 @@ import type { Lang } from "../i18n/ui";
 import { experienceHref, projectHref } from "../i18n/ui";
 import { channelHref, contact } from "./contact";
 import { experienceLog } from "./experience";
-import { evidence, profile } from "./profile";
+import { profile } from "./profile";
 import { projects, type ProjectSlug } from "./projects";
 import { tech, type TechId } from "./tech";
 import { pick, type Localized, type MediaRef } from "./types";
 
 /**
- * Sección "Sobre mí": foto + terminal. Todo lo que imprime la terminal sale de aquí; lo que
- * ya existe en otros archivos de datos (perfil, proyectos, experiencia, contacto) se deriva,
- * no se copia. El script solo clona lo que el servidor renderiza.
+ * Sección "Sobre mí": foto, texto (`bio`) y, como extra, una terminal. Todo lo que imprime la
+ * terminal sale de aquí; lo que ya existe en otros archivos de datos (perfil, proyectos,
+ * experiencia, contacto) se deriva, no se copia. El script solo clona lo que el servidor renderiza.
+ * Nombre, grado y práctica ya los dice la portada: aquí no se repiten.
  */
 
 export type AboutCommand =
@@ -29,6 +30,17 @@ export type Line = readonly Segment[];
 
 type ShortlogEntry = { repo: string; commits: number; note?: Localized };
 
+// Idiomas y disponibilidad: confirmados por el autor el 26 nov 2026. Salen en `cat sobre-mi.txt` y en el
+// reverso del gafete de la foto (no en el cuerpo de la sección).
+const languagesLine: Localized = {
+  es: "Español nativo; inglés para leer documentación técnica.",
+  en: "Native Spanish; English for reading technical documentation.",
+};
+const availabilityLine: Localized = {
+  es: "Disponible para empleo y proyectos, presencial o remoto.",
+  en: "Available for employment and projects, on-site or remote.",
+};
+
 export const about = {
   /** Archivo en `src/assets/about/`. Revisada: sin EXIF/GPS ni datos personales visibles. */
   photo: {
@@ -42,14 +54,10 @@ export const about = {
     },
   } satisfies MediaRef,
 
-  /** Líneas de `cat sobre-mi.txt`. */
+  /** Texto de la sección y líneas de `cat sobre-mi.txt`: lo que disfruto, idioma y disponibilidad. */
   bio: [
-    {
-      es: "Concluí el bachillerato con promedio ponderado de 9,0 y mi práctica profesional en Flameware Technologies.",
-      en: "I completed my bachelor's degree with a 9.0/10 weighted GPA and my professional internship at Flameware Technologies.",
-    },
-    // Las tres líneas siguientes: confirmado por el autor el 26 nov 2026 (EN de las dos primeras,
-    // tal como en docs/prototype/index.html).
+    // Las dos primeras: confirmado por el autor el 26 nov 2026 (EN tal como en
+    // docs/prototype/index.html). Idioma y disponibilidad, también (26 nov 2026).
     {
       es: "Lo que más disfruto es el backend: cómo se guardan los datos, cómo se comunican los servicios y qué pasa cuando algo falla.",
       en: "What I enjoy most is the backend: how data is stored, how services talk to each other and what happens when something fails.",
@@ -58,15 +66,18 @@ export const about = {
       es: "También construyo la parte que la gente toca, en web y en móvil, y trabajo por historias con revisión de código.",
       en: "I also build the part people touch, on web and mobile, and work through stories with code review.",
     },
-    {
-      es: "Español nativo; inglés para leer documentación técnica.",
-      en: "Native Spanish; English for reading technical documentation.",
-    },
-    {
-      es: "Disponible para empleo y proyectos, presencial o remoto.",
-      en: "Available for employment and projects, on-site or remote.",
-    },
+    languagesLine,
+    availabilityLine,
   ] satisfies readonly Localized[],
+
+  /** Párrafo bajo el título de la sección (2 líneas): las dos primeras líneas de `bio`, abreviadas. */
+  lead: {
+    es: "Disfruto sobre todo el backend: los datos, los servicios y qué pasa cuando algo falla. También construyo web y móvil.",
+    en: "I enjoy the backend most: data, services and what happens when something fails. I also build web and mobile.",
+  } satisfies Localized,
+
+  /** Reverso del gafete: nombre, grado, enfoque (profile.role), idiomas y disponibilidad. */
+  badge: { languages: languagesLine, availability: availabilityLine },
 
   /** Commits de Kendall por repositorio. Se ordenan por cantidad al renderizar. */
   shortlog: [
@@ -148,8 +159,8 @@ export const about = {
     "contacto",
   ] satisfies readonly AboutCommand[],
 
-  /** Lo que la terminal muestra al cargar (y reescribe al entrar en vista). */
-  intro: ["whoami", "cat sobre-mi.txt"] satisfies readonly AboutCommand[],
+  /** Lo que la terminal muestra al cargar: solo la ayuda (el texto ya está en la sección). */
+  intro: ["help"] satisfies readonly AboutCommand[],
 
   helpLabel: { es: "Comandos:", en: "Commands:" },
   /** `{cmd}` se sustituye por lo que escribió el usuario (con textContent). */
@@ -170,13 +181,10 @@ function evidenceFor(id: TechId) {
 
 /** Salida de cada comando, por idioma. `clear` no imprime nada. */
 export function aboutOutputs(lang: Lang): Record<AboutCommand, readonly Line[]> {
-  const { degree } = profile;
-
-  // Corto: nombre y rol, y el título con la sigla de la universidad. Sin sede ni ubicación: la
-  // disponibilidad de la portada ya dice «Costa Rica / remoto».
+  // Rol y dónde trabajo. Sin nombre, grado ni práctica: ya están en la portada.
   const whoami: Line[] = [
-    [`${profile.name} · ${pick(profile.role, lang)}`],
-    [`${pick(degree.title, lang)} · ${degree.institutionShort}`],
+    [pick(profile.role, lang)],
+    [`${profile.location.place} · ${pick(profile.location.modality, lang)}`],
   ];
 
   const shortlog = [...about.shortlog].sort((a, b) => b.commits - a.commits);
@@ -239,8 +247,8 @@ export function aboutOutputs(lang: Lang): Record<AboutCommand, readonly Line[]> 
   };
 }
 
-/** Pie de la foto: nombre y situación real del grado (concluido; título en 2027). */
+/** Pie de la foto: dónde trabajo y cómo (el nombre y el grado ya están en la portada). */
 export function photoCaption(lang: Lang) {
-  const degree = evidence.find((e) => e.id === "degree")!;
-  return { name: profile.name, detail: `${pick(degree.title, lang)} · ${profile.degree.institutionShort}` };
+  const modality = pick(profile.location.modality, lang);
+  return { title: profile.location.place, detail: modality.charAt(0).toUpperCase() + modality.slice(1) };
 }

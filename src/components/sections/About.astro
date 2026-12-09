@@ -1,13 +1,21 @@
 ---
+import { Icon } from "astro-icon/components";
 import { Image } from "astro:assets";
 import SectionHead from "../common/SectionHead.astro";
 import WindowBar from "../common/WindowBar.astro";
 import photo from "../../assets/about/kendall-profile.jpg";
 import TermLine from "./about/TermLine.astro";
 import { about, aboutOutputs, photoCaption, type AboutCommand } from "../../data/about";
+import { profile } from "../../data/profile";
 import { pick } from "../../data/types";
 import { useTranslations, type Lang } from "../../i18n/ui";
 
+/**
+ * Sobre mí. Cabecera como Servicios (ruta, título con acento y un párrafo de 2 líneas) y debajo dos
+ * columnas: la foto como gafete (botón que gira y muestra el reverso: nombre, grado, enfoque,
+ * idiomas y disponibilidad) y, como extra, una terminal. La foto ocupa el alto de la columna de la
+ * terminal. Por debajo de 980 px: foto arriba y terminal abajo.
+ */
 interface Props {
   lang: Lang;
 }
@@ -18,79 +26,125 @@ const out = aboutOutputs(lang);
 const caption = photoCaption(lang);
 const inputId = "about-input";
 
-// Comandos que sin JS se leen en <details> bajo la terminal (los del intro ya están en el log).
-const rest = about.chips.filter((c) => !(about.intro as readonly AboutCommand[]).includes(c));
-// Solo con JS: el intro y `help` se guardan en un <template> para reimprimirlos.
-const jsOnly: AboutCommand[] = [...about.intro, "help"];
+// Comandos que sin JS se leen en <details> (sin `cat sobre-mi.txt`: la sección ya dice lo mismo).
+const rest = about.chips.filter((c) => c !== "cat sobre-mi.txt");
+// Solo con JS: lo que no está en los <details> se guarda en un <template> para imprimirlo.
+const jsOnly: AboutCommand[] = [...new Set<AboutCommand>([...about.intro, "help", "cat sobre-mi.txt"])];
 
 // Misma base que TermLine; la línea de comando se separa del bloque anterior.
 const cmdClass = "mt-2.5 whitespace-pre-wrap break-words text-term-text first:mt-0 motion-safe:animate-[fin_.25s_ease_both]";
+
+// Reverso del gafete: el mismo contenido va en una lista para lectores de pantalla (los hijos de un
+// <button> no se leen) y, sin JS, a la vista bajo la foto.
+const badgeRows = [
+  { label: t("home.about.badge.focus"), value: pick(profile.role, lang) },
+  { label: t("home.about.badge.languages"), value: pick(about.badge.languages, lang) },
+  { label: t("home.about.badge.availability"), value: pick(about.badge.availability, lang), ok: true },
+];
 ---
 
 <section id="sobre-mi" aria-labelledby="sobre-mi-title" class="pt-(--space-section-top) pb-(--space-section-bottom)">
-  {/* Por debajo de 980 px la columna derecha se disuelve (`contents`) y la cabecera sube con
-      `order`: ruta y título, foto, terminal. Las separaciones van en márgenes (sin gap). */}
-  <div
-    class="wrap grid grid-cols-1 *:min-w-0 min-[980px]:grid-cols-[.75fr_1.25fr] min-[980px]:items-center min-[980px]:gap-14"
-  >
-    <figure
-      data-rv
-      class="relative m-0 aspect-square max-w-[360px] overflow-hidden rounded-1 border border-line-strong max-[979px]:mb-8 min-[980px]:aspect-[4/5] min-[980px]:max-w-none"
-    >
-      <Image
-        src={photo}
-        alt={pick(about.photo.alt, lang)}
-        widths={[360, 480, 720]}
-        sizes="(min-width: 980px) 422px, 360px"
-        format="webp"
-        quality={78}
-        loading="lazy"
-        decoding="async"
-        class="block size-full object-cover object-[50%_20%]"
-      />
-      <figcaption
-        class="absolute inset-x-3 bottom-3 grid rounded-2xl text-sm leading-[1.6] border border-line-strong bg-bg/72 px-4 py-3.5 backdrop-blur-md"
-      >
-        <b>{caption.name}</b>
-        <span class="text-ink-2">{caption.detail}</span>
-      </figcaption>
-    </figure>
+  <div class="wrap">
+    <SectionHead
+      path={t("home.about.path")}
+      title={t("home.about.title")}
+      accent={t("home.about.titleAccent")}
+      lead={pick(about.lead, lang)}
+      headingId="sobre-mi-title"
+    />
 
-    <div class="max-[979px]:contents">
-      <SectionHead
-        path={t("home.about.path")}
-        title={t("home.about.title")}
-        accent={t("home.about.titleAccent")}
-        headingId="sobre-mi-title"
-        class="max-[979px]:-order-1"
-      />
-
-      <div data-glow>
-        <div
-          data-rv
-          class="glow relative overflow-hidden rounded-2 border border-line-strong bg-term shadow-[0_40px_80px_-40px_var(--color-bg)]"
-        >
-          <WindowBar title="kendall@portfolio: ~" size="md" />
-          {/* Degradados arriba y abajo como capas encima del log (no como máscara, que también
-              borraría el anillo de foco); el anillo va en este contenedor. Sin barra de scroll
-              visible: el log sigue desplazable con rueda, táctil y flechas (tiene tabindex). */}
-          <div
-            class="relative before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:z-1 before:h-[18px] before:bg-linear-to-b before:from-term before:to-transparent after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:z-1 after:h-[18px] after:bg-linear-to-t after:from-term after:to-transparent has-[[data-about-log]:focus-visible]:outline-2 has-[[data-about-log]:focus-visible]:-outline-offset-2 has-[[data-about-log]:focus-visible]:outline-accent"
+    <div class="grid grid-cols-1 gap-8 *:min-w-0 min-[980px]:grid-cols-[320px_1fr] min-[980px]:items-stretch min-[980px]:gap-12">
+      <div class="flex flex-col">
+        <div data-rv class="flex min-[980px]:flex-1">
+          <button
+            type="button"
+            data-badge
+            aria-pressed="false"
+            aria-label={t("home.about.badge.label")}
+            class="badge relative h-[300px] w-full cursor-pointer rounded-1 border-0 bg-transparent p-0 text-left text-ink min-[980px]:h-auto"
           >
-            {/* role="log": el script pone aria-live="off" al iniciar y "polite" tras la primera acción. */}
+            <span class="badge-inner">
+              <span data-badge-front aria-hidden="false" class="badge-face badge-front">
+                <Image
+                  src={photo}
+                  alt={pick(about.photo.alt, lang)}
+                  widths={[360, 480, 720]}
+                  sizes="(min-width: 980px) 320px, 100vw"
+                  format="webp"
+                  quality={78}
+                  loading="lazy"
+                  decoding="async"
+                  class="block size-full object-cover object-[50%_20%]"
+                />
+                <span
+                  class="absolute inset-x-3 bottom-3 grid rounded-2xl border border-line-strong bg-bg/85 px-4 py-3.5 text-sm leading-[1.6]"
+                >
+                  <b>{caption.title}</b>
+                  <span class="text-ink-2">{caption.detail}</span>
+                </span>
+                <Icon name="lucide:rotate-cw" aria-hidden="true" class="badge-flip" />
+              </span>
+              <span data-badge-back aria-hidden="true" class="badge-face badge-back">
+                <span class="block text-[22px] leading-[1.15] font-semibold tracking-[-0.02em]">{profile.name}</span>
+                <span class="mt-1 block text-ink-2">{t("home.about.badge.degree")}</span>
+                <span class="mt-4 grid gap-3 min-[980px]:mt-5 min-[980px]:gap-3.5">
+                  {
+                    badgeRows.map((row) => (
+                      <span class="block">
+                        <span class="block font-mono text-xs font-medium text-ink-2">{row.label}</span>
+                        <span class="flex items-start gap-2.5 leading-[1.45]">
+                          {row.ok && <i aria-hidden="true" class="mt-[0.5em] size-2 shrink-0 rounded-full bg-ok" />}
+                          <span>{row.value}</span>
+                        </span>
+                      </span>
+                    ))
+                  }
+                </span>
+                <Icon name="lucide:rotate-cw" aria-hidden="true" class="badge-flip" />
+              </span>
+            </span>
+          </button>
+        </div>
+        <dl class="sr-only [html:not(.js)_&]:not-sr-only [html:not(.js)_&]:mt-4 [html:not(.js)_&]:grid [html:not(.js)_&]:gap-2 [html:not(.js)_&]:text-sm">
+          <dt>{profile.name}</dt>
+          <dd>{t("home.about.badge.degree")}</dd>
+          {
+            badgeRows.map((row) => (
+              <>
+                <dt class="font-mono text-ink-2">{row.label}</dt>
+                <dd class="text-ink-soft">{row.value}</dd>
+              </>
+            ))
+          }
+        </dl>
+      </div>
+
+      <div>
+        <p class="mb-3 font-mono text-sm text-ink-2 [html:not(.js)_&]:hidden">
+          <span aria-hidden="true" class="text-ok">$</span> {t("home.about.terminal")}
+        </p>
+
+        <div data-glow class="[html:not(.js)_&]:hidden">
+          <div
+            data-rv
+            class="glow relative overflow-hidden rounded-2 border border-line-strong bg-term shadow-[0_40px_80px_-40px_var(--color-bg)]"
+          >
+            <WindowBar title="kendall@portfolio: ~" size="md" />
+            {/* Una salida por pantalla (about.ts) y sin scroll interno: el alto mínimo es el de la
+                salida más larga en cada ancho; si algo creciera más (zoom de texto), el log crece.
+                role="log": el script pone aria-live="off" al iniciar y "polite" tras la primera acción. */}
             <div
               data-about-log
               data-nf={pick(about.notFound, lang)}
               role="log"
               aria-live="polite"
               aria-label={t("home.about.log")}
-              tabindex="0"
-              class="relative h-[360px] overflow-y-auto scroll-smooth px-5 py-[18px] font-mono text-[14.5px] leading-[1.7] [scrollbar-width:none] focus-visible:outline-none max-[560px]:h-[300px] max-[560px]:text-[13px] [&::-webkit-scrollbar]:hidden"
+              class="min-h-[290px] px-5 py-4 font-mono text-[13px] leading-[1.55] max-[560px]:min-h-[350px] max-[560px]:px-3.5 max-[560px]:text-[12px] max-[560px]:leading-[1.5]"
             >
               {
                 about.intro.map((cmd) => (
                   <>
-                    <div data-c={cmd} class={cmdClass}>
+                    <div class={cmdClass}>
                       <span class="text-ok">$</span> {cmd}
                     </div>
                     {out[cmd].map((line) => (
@@ -100,83 +154,169 @@ const cmdClass = "mt-2.5 whitespace-pre-wrap break-words text-term-text first:mt
                 ))
               }
             </div>
-          </div>
-          <form
-            data-about-form
-            autocomplete="off"
-            class="flex gap-2.5 px-5 pt-2 pb-4 font-mono text-[14.5px] leading-[1.27] max-[560px]:text-[13px] [html:not(.js)_&]:hidden"
-          >
-            <label for={inputId} class="sr-only">{t("home.about.input")}</label>
-            <span aria-hidden="true" class="text-ok max-[560px]:hidden">kendall@portfolio:~$</span>
-            <input
-              id={inputId}
-              type="text"
-              spellcheck="false"
-              autocapitalize="off"
-              enterkeyhint="send"
-              class="min-w-0 flex-1 bg-transparent text-term-text caret-accent"
-            />
-          </form>
-        </div>
-      </div>
-
-      <div
-        data-rv
-        class="mt-4 flex flex-wrap items-center gap-2 text-sm text-ink-2 [html:not(.js)_&]:hidden"
-      >
-        <span>{t("home.about.try")}</span>
-        {
-          about.chips.map((cmd) => (
-            <button
-              type="button"
-              data-run={cmd}
-              class="cursor-pointer rounded-full border border-line bg-surface-2 px-3 py-1.5 font-mono text-[13px] leading-[1.26] text-ink transition-colors duration-200 hover:border-accent"
+            <form
+              data-about-form
+              autocomplete="off"
+              class="flex gap-2.5 px-5 pt-2 pb-4 font-mono text-[14.5px] leading-[1.27] max-[560px]:text-[13px] [html:not(.js)_&]:hidden"
             >
-              {cmd}
-            </button>
-          ))
-        }
-      </div>
+              <label for={inputId} class="sr-only">{t("home.about.input")}</label>
+              <span aria-hidden="true" class="text-ok max-[560px]:hidden">kendall@portfolio:~$</span>
+              <input
+                id={inputId}
+                type="text"
+                spellcheck="false"
+                autocapitalize="off"
+                enterkeyhint="send"
+                class="min-h-6 min-w-0 flex-1 bg-transparent text-term-text caret-accent"
+              />
+            </form>
+          </div>
+        </div>
 
-      {/* Sin JS: el resto de comandos, legibles como bloques desplegables. Con JS, fuente del script. */}
-      <div class="mt-4 grid gap-2 [html.js_&]:hidden">
-        {
-          rest.map((cmd) => (
-            <details class="rounded-3 border border-line bg-term font-mono text-[13.5px] leading-[1.7]">
-              <summary class="cursor-pointer px-4 py-2.5 text-term-text">
-                <span class="text-ok">$</span> {cmd}
-              </summary>
-              <div data-out={cmd} class="px-4 pb-3">
+        <div
+          data-rv
+          class="mt-4 flex flex-wrap items-center gap-2 text-sm text-ink-2 [html:not(.js)_&]:hidden"
+        >
+          <span>{t("home.about.try")}</span>
+          {
+            about.chips.map((cmd) => (
+              <button
+                type="button"
+                data-run={cmd}
+                class="cursor-pointer rounded-full border border-line bg-surface-2 px-3 py-1.5 font-mono text-[13px] leading-[1.26] text-ink transition-colors duration-200 hover:border-accent"
+              >
+                {cmd}
+              </button>
+            ))
+          }
+        </div>
+
+        {/* Sin JS: el resto de comandos, legibles como bloques desplegables. Con JS, fuente del script. */}
+        <div class="mt-4 grid gap-2 [html.js_&]:hidden">
+          {
+            rest.map((cmd) => (
+              <details class="rounded-3 border border-line bg-term font-mono text-[13.5px] leading-[1.7]">
+                <summary class="cursor-pointer px-4 py-2.5 text-term-text">
+                  <span class="text-ok">$</span> {cmd}
+                </summary>
+                <div data-out={cmd} class="px-4 pb-3">
+                  {out[cmd].map((line) => (
+                    <TermLine line={line} lang={lang} />
+                  ))}
+                </div>
+              </details>
+            ))
+          }
+        </div>
+        <template data-about-tpl>
+          {
+            jsOnly.map((cmd) => (
+              <div data-out={cmd}>
                 {out[cmd].map((line) => (
                   <TermLine line={line} lang={lang} />
                 ))}
               </div>
-            </details>
-          ))
-        }
+            ))
+          }
+          <div data-cmd class={cmdClass}>
+            <span class="text-ok">$</span> <span data-ty></span><i
+              class="ml-0.5 inline-block h-[1.1em] w-[0.55em] bg-accent align-[-0.15em]"></i>
+          </div>
+          <TermLine line={[]} lang={lang} />
+        </template>
       </div>
-      <template data-about-tpl>
-        {
-          jsOnly.map((cmd) => (
-            <div data-out={cmd}>
-              {out[cmd].map((line) => (
-                <TermLine line={line} lang={lang} />
-              ))}
-            </div>
-          ))
-        }
-        <div data-cmd class={cmdClass}>
-          <span class="text-ok">$</span> <span data-ty></span><i
-            class="ml-0.5 inline-block h-[1.1em] w-[0.55em] bg-accent align-[-0.15em]"></i>
-        </div>
-        <TermLine line={[]} lang={lang} />
-      </template>
     </div>
   </div>
 </section>
+
+<style>
+  /* Gafete: gira en Y (~500 ms, ease-out) con solo transform y opacity. La inclinación al pasar el
+     puntero (≤4°) solo existe con puntero fino. Con reduced-motion no hay giro: fundido. */
+  .badge {
+    perspective: 1200px;
+  }
+  .badge-inner {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .badge[aria-pressed="true"] .badge-inner {
+    transform: rotateY(180deg);
+  }
+  .badge-face {
+    position: absolute;
+    inset: 0;
+    display: block;
+    overflow: hidden;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-1, 12px);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .badge-back {
+    transform: rotateY(180deg);
+    background: var(--color-surface-1);
+    padding: 18px 20px 14px;
+    font-size: 15px;
+  }
+  .badge-flip {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 30px;
+    height: 30px;
+    padding: 7px;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--color-bg) 85%, transparent);
+    color: var(--color-ink);
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .badge[aria-pressed="false"]:hover .badge-inner {
+      transform: rotateY(-4deg);
+    }
+    .badge[aria-pressed="true"]:hover .badge-inner {
+      transform: rotateY(176deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .badge-inner,
+    .badge[aria-pressed="true"] .badge-inner {
+      transform: none;
+      transition: none;
+    }
+    .badge-face {
+      backface-visibility: visible;
+      -webkit-backface-visibility: visible;
+      transition: opacity 0.2s linear;
+    }
+    .badge-back {
+      transform: none;
+      opacity: 0;
+    }
+    .badge[aria-pressed="true"] .badge-front {
+      opacity: 0;
+    }
+    .badge[aria-pressed="true"] .badge-back {
+      opacity: 1;
+    }
+  }
+</style>
 
 <script>
   import "../../scripts/reveal";
   import "../../scripts/glow";
   import "../../scripts/about";
+
+  // Gafete: alterna el reverso. La cara oculta lleva aria-hidden (y no tiene nada enfocable).
+  const badge = document.querySelector<HTMLButtonElement>("[data-badge]");
+  badge?.addEventListener("click", () => {
+    const on = badge.getAttribute("aria-pressed") !== "true";
+    badge.setAttribute("aria-pressed", String(on));
+    badge.querySelector("[data-badge-front]")?.setAttribute("aria-hidden", String(on));
+    badge.querySelector("[data-badge-back]")?.setAttribute("aria-hidden", String(!on));
+  });
 </script>

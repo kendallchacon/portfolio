@@ -20,7 +20,9 @@
   /* Texto de lectura larga (descripciones del git log): entre ink e ink-2. */
   --color-ink-soft: #c9cfda;
   --color-ink-2: #a3aab8;
-  --color-ink-3: #6c7484;
+  /* Texto terciario (meta en mono, números de línea, separadores): ≥4,5:1 sobre bg, surface-1/2/3
+     y term (4,9–5,8:1). El #6c7484 anterior daba 3,4–4,3:1. */
+  --color-ink-3: #868f9f;
 
   /* Acento verde; "ok" es el mismo color (el mapa de commits del hero lee --color-ok). */
   --color-accent: #3fb950;
@@ -63,7 +65,8 @@
    Tailwind descartaría las variables que ninguna clase referencia. Literales propios: la rama
    profesional sigue en azul aunque el acento cambie (nunca var(--color-accent)). */
 @theme static {
-  --color-branch-profesional: #5b8cff;
+  /* Azul un punto más claro que #5b8cff: la insignia en una tarjeta atenuada daba 4,47:1. */
+  --color-branch-profesional: #6a97ff;
   /* Teal: separado del acento verde (#3fb950, ~44° de tono) y de profesional (azul). */
   --color-branch-proyectos: #2dd4bf;
   --color-branch-logros: #f5b451;
@@ -121,7 +124,10 @@
 @layer base {
   html {
     color-scheme: dark;
-    scroll-padding-top: calc(var(--header-h) + 16px);
+    /* Altura de la navbar: equivale a un scroll-margin-top igual a ella en cada ancla. El título
+       de una sección queda a --space-section-top bajo la navbar (el padding de la sección);
+       cada entrada del log suma su propio margen (`scroll-mt-*`). Reduced-motion: ver abajo. */
+    scroll-padding-top: var(--header-h);
     -webkit-text-size-adjust: 100%;
   }
 
@@ -145,6 +151,12 @@
   :focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 3px;
+  }
+
+  /* Destinos de ancla: reciben el foco por código (scripts/anchors.ts), no están en el orden de
+     tabulación; sin anillo sobre el encabezado. */
+  [tabindex="-1"]:focus {
+    outline: none;
   }
 }
 
@@ -376,21 +388,11 @@
   }
 }
 
-/* ─── Transiciones entre páginas (CSS cross-document) ──────────────────────────────────────
-   Portada ↔ caso: fundido entre documentos. La figura de la cabecera conserva
-   `view-transition-name: project-<slug>` (CaseHeader.astro); desde que la portada no tiene
-   tarjetas de proyecto, no tiene pareja y entra con el fundido general. Con reduced-motion no
-   se activa: la navegación es la normal. Los navegadores sin soporte ignoran la regla. */
-@media (prefers-reduced-motion: no-preference) {
-  @view-transition {
-    navigation: auto;
-  }
-
-  ::view-transition-group(*) {
-    animation-duration: 0.5s;
-    animation-timing-function: var(--ease-brand);
-  }
-}
+/* ─── Transiciones entre páginas: DESACTIVADAS ──────────────────────────────────────────────
+   Sin `@view-transition`. Con `navigation: auto` la consola muestra a veces «Uncaught (in promise)
+   InvalidStateError: Transition was aborted because of invalid state. Page already revealed»: lo
+   emite el navegador y no se puede capturar desde el documento. Saltar la transición en los
+   cambios de idioma (`skipTransition()`) lo redujo pero no lo eliminó. */
 
 /* ─── Escenas de proyectos (figura de los casos) ───────────────────────────────────────────
    El resto de estilos van como utilidades en src/components/projects/. Aquí solo el fondo con
