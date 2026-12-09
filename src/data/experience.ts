@@ -30,6 +30,8 @@ export type ExperienceEntry = {
   logo?: `${string}.${"png" | "jpg" | "webp" | "svg"}`;
   /** Si existe, la entrada enlaza al caso `/proyectos/<slug>`. */
   project?: ProjectSlug;
+  /** Entra en el filtro inicial "Destacado" de la sección (el resto sigue en "Todo" y su rama). */
+  featured?: true;
 };
 
 /**
@@ -41,6 +43,7 @@ export const experience: Record<ExperienceId, ExperienceEntry> = {
     hash: "f1a7c3e",
     date: { es: "Ago – nov 2026 · concluida", en: "Aug – Nov 2026 · completed" },
     branch: "profesional",
+    featured: true,
     title: {
       es: "Práctica profesional · desarrollador full stack",
       en: "Professional internship · full stack developer",
@@ -79,6 +82,7 @@ export const experience: Record<ExperienceId, ExperienceEntry> = {
     hash: "19af078",
     date: both("2026"),
     branch: "proyectos",
+    featured: true,
     // Revisión del modelo de datos de los cuatro servicios .NET: confirmado por el autor el
     // 26 nov 2026 (título y última frase del cuerpo; ver projects.ts).
     title: {
@@ -124,6 +128,7 @@ export const experience: Record<ExperienceId, ExperienceEntry> = {
     hash: "3e9a51f",
     date: { es: "3 semestres", en: "3 semesters" },
     branch: "proyectos",
+    featured: true,
     title: both("Beto y Más · full stack"),
     subtitle: {
       es: "Proyecto de graduación para un cliente real · equipo de 5",
@@ -141,6 +146,7 @@ export const experience: Record<ExperienceId, ExperienceEntry> = {
     hash: "b8c276d",
     date: both("2026"),
     branch: "proyectos",
+    featured: true,
     title: { es: "CIMA · Android y .NET", en: "CIMA · Android and .NET" },
     subtitle: {
       es: "Proyecto académico en equipo · DevTeam-DAKFC",
@@ -165,8 +171,10 @@ export const experience: Record<ExperienceId, ExperienceEntry> = {
     hash: "a2e91d0",
     date: both("2026"),
     branch: "logros",
+    featured: true,
     title: { es: "1.er lugar · Infocontexto 2026", en: "1st place · Infocontexto 2026" },
-    subtitle: both("Universidad Nacional"),
+    // El evento es de la UNA; el nombre solo no dice qué es.
+    subtitle: { es: "Evento académico de la UNA", en: "UNA academic event" },
     body: {
       es: "Presentación técnica de Beto y Más, elegida entre todos los proyectos del evento académico.",
       en: "Technical presentation of Beto y Más, chosen among all the projects at the academic event.",
@@ -264,6 +272,7 @@ export const experience: Record<ExperienceId, ExperienceEntry> = {
     hash: "9f00c2d",
     date: { es: "Concluido · 2026", en: "Completed · 2026" },
     branch: "formacion",
+    featured: true,
     title: {
       es: "Bachillerato en Ingeniería en Sistemas",
       en: "Bachelor's degree in Systems Engineering",

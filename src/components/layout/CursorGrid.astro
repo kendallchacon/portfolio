@@ -64,8 +64,10 @@ const pattern = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
       transition: opacity 0.5s ease;
     }
 
+    /* Tope de 0,42: la celda más viva (0,8) queda en ~0,34 de verde sobre el fondo y el texto
+       secundario (ink-2) conserva ≥4,5:1 incluso encima. Con 1 bajaba a 1,6:1. */
     .cursor-grid.on {
-      opacity: 1;
+      opacity: 0.42;
     }
 
     /* Paleta de comandos o visor de adjuntos abiertos. */

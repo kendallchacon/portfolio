@@ -23,6 +23,7 @@ const pathname = Astro.url.pathname;
         href={languageSwitchUrl(pathname, l.code)}
         lang={l.code}
         hreflang={l.code}
+        data-lang-link
         aria-label={`${l.code.toUpperCase()}, ${l.name}`}
         aria-current={l.code === lang ? "true" : undefined}
         class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-2.5 text-xs font-semibold text-ink-2 transition-colors hover:text-ink aria-[current=true]:bg-ink aria-[current=true]:text-bg min-[980px]:min-h-0 min-[980px]:min-w-0 min-[980px]:py-1.5"
@@ -32,3 +33,23 @@ const pathname = Astro.url.pathname;
     ))
   }
 </div>
+
+<script>
+  import { anchorTarget } from "../../scripts/anchors";
+
+  // Cambiar de idioma conserva la sección: el hash de la URL si su destino está a la vista; si no,
+  // la sección vigente según el navbar (el mismo observer que marca el ítem activo). En el inicio
+  // (sin sección vigente) no se añade hash. Se fija al pulsar, no al cargar: el href del HTML
+  // sigue siendo la URL limpia del otro idioma.
+  document.querySelectorAll<HTMLAnchorElement>("a[data-lang-link]").forEach((link) => {
+    link.addEventListener("click", () => {
+      const url = new URL(link.href);
+      const hashed = anchorTarget(location.hash);
+      const top = hashed?.getBoundingClientRect().top;
+      const visible = top !== undefined && top < innerHeight && hashed!.getBoundingClientRect().bottom > 0;
+      const section = document.querySelector<HTMLElement>("[data-nav] a[aria-current=location]")?.dataset.section;
+      const hash = visible ? location.hash : section ? `#${section}` : "";
+      if (hash) link.href = `${url.pathname}${url.search}${hash}`;
+    });
+  });
+</script>

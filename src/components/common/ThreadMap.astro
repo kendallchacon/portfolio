@@ -24,7 +24,7 @@ const { label, hash, items, class: className } = Astro.props;
   <p aria-hidden="true" class="font-mono text-[13px] leading-[normal] text-ink-2">
     <span class="text-accent">HEAD</span>{" → "}<code data-th-head-hash class="text-warn">{hash}</code>
   </p>
-  <ol class="mt-3 flex list-none flex-wrap gap-1.5 p-0">
+  <ol class="mt-2 -ml-1 flex list-none flex-wrap p-0">
     {
       items.map((item) => (
         <li>

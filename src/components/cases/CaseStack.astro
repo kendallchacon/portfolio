@@ -1,0 +1,57 @@
+---
+import { Icon } from "astro-icon/components";
+import TechLogo from "../common/TechLogo.astro";
+import type { CaseStudy } from "../../data/cases";
+import { pick } from "../../data/types";
+import { tech as techData } from "../../data/tech";
+import { useTranslations, type Lang } from "../../i18n/ui";
+
+/**
+ * "Stack del proyecto": una tarjeta por capa (`.case-card`), con los chips de tecnología en
+ * horizontal y wrap, a la misma altura. Una sola fila desde 1100 px (con 4 capas, Backend ocupa
+ * 2 columnas). Entra en cascada (`data-rv-stagger`, reveal.ts). Sale de `cases.ts`.
+ */
+interface Props {
+  study: CaseStudy;
+  lang: Lang;
+}
+
+const { study, lang } = Astro.props;
+const t = useTranslations(lang);
+// Stack de 4 capas: Backend ocupa 2 columnas. Stack de 3: las capas se reparten según sus chips y la
+// última baja a ancho completo entre 640 y 1099 px.
+const fourLayers = study.stack.length === 4;
+const stackCols = fourLayers
+  ? "min-[640px]:grid-cols-3 min-[1100px]:grid-cols-[2.2fr_1fr_1fr_1fr]"
+  : "min-[640px]:grid-cols-2 min-[1100px]:grid-cols-[1fr_1.35fr_0.55fr]";
+const stackSpan = (i: number) =>
+  fourLayers
+    ? i === 0 && "min-[640px]:col-span-3 min-[1100px]:col-span-1"
+    : i === study.stack.length - 1 && "min-[640px]:max-[1099px]:col-span-2";
+---
+
+<section aria-labelledby="case-stack-title" class="wrap pt-12">
+  <h2 id="case-stack-title" class="mb-[30px] text-[clamp(26px,2.6vw,34px)] tracking-[-0.035em]">
+    {t("home.projects.stack")}
+  </h2>
+  <ul role="list" data-rv-stagger class:list={["grid grid-cols-1 gap-4", stackCols]}>
+    {
+      study.stack.map((g, i) => (
+        <li class:list={["case-card glow min-w-0", stackSpan(i)]}>
+          <p class="mb-4 flex items-center gap-2 font-mono text-[13px] text-ink-2">
+            <Icon name={g.icon} class="size-[18px] shrink-0 text-accent *:stroke-[1.75]" aria-hidden="true" />
+            {pick(g.layer, lang)}
+          </p>
+          <ul role="list" class="flex flex-wrap gap-x-2.5 gap-y-1.5">
+            {g.tech.map((id) => (
+              <li class="inline-flex items-center gap-2.5 rounded-full border border-line bg-surface-2 py-1.5 pr-3.5 pl-1.5 text-[14.5px] font-medium">
+                <TechLogo id={id} class="size-7 rounded-full" decorative />
+                <span>{techData[id].label}</span>
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))
+    }
+  </ul>
+</section>

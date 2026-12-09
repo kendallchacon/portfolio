@@ -48,8 +48,8 @@ export type Service =
     })
   | (ServiceBase & {
       id: "mobile";
-      /** Un teléfono por app; sin captura en el repo, la vista previa muestra un marcador. */
-      phones: readonly { repo: string; shot?: MediaRef }[];
+      /** Un teléfono por app, siempre con captura (una app sin captura no se muestra). */
+      phones: readonly { repo: string; shot: MediaRef }[];
     })
   | (ServiceBase & {
       id: "ops";
@@ -167,11 +167,10 @@ export const services: readonly Service[] = [
         },
       },
     ],
-    // MatchGo: captura 01, aprobada por el autor (decorativa, alt vacío). CIMA: no hay capturas en
-    // el repo; la vista previa deja un marcador hasta que existan.
+    // MatchGo: captura 01, aprobada por el autor (decorativa, alt vacío). CIMA no tiene capturas en
+    // el repo todavía: se suma aquí su teléfono cuando existan (sin marcador de "pendiente").
     phones: [
       { repo: "matchgo-mobile", shot: { file: "01.jpg", alt: both(""), width: 720, height: 1560 } },
-      { repo: "cima-mobile" },
     ],
   },
   {
